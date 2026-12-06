@@ -51,7 +51,10 @@ final class MainActorWakeScheduler: WakeScheduler {
     private var deadline: Double?
 
     func scheduleWake(atUptime newDeadline: Double?) {
-        guard newDeadline != deadline else { return }
+        // Coalesce near-identical requests (e.g. a running timer's deadline recomputed on every
+        // 120 Hz touch sample) so the pending wake is not torn down and recreated each frame.
+        if newDeadline == deadline { return }
+        if let d = deadline, let n = newDeadline, n >= d, n - d < 0.05 { return }
         task?.cancel()
         deadline = newDeadline
         guard let newDeadline else { task = nil; return }

@@ -215,3 +215,19 @@ struct SettingsTests {
         for c in h.controller.palette.allColors { #expect(c.isNoBrighterPerChannel(than: min, tolerance: 1.0 / 512)) }
     }
 }
+
+@Suite("Settings range editing")
+struct SettingsRangeEditingTests {
+    @Test func editingOneEndNeverMovesTheOther() {
+        var s = Settings()
+        s.setMaxIntensity(0.5)
+        s.setMinIntensity(0.9)                 // dragged past max: stops at max − span
+        #expect(s.maxIntensity == 0.5)
+        #expect(abs(s.minIntensity - 0.45) < 1e-12)
+        s.setWarmestColor(0.3)
+        s.setCoolestColor(0.1)                 // dragged below warmest: stops at warmest + span
+        #expect(s.warmestColor == 0.3)
+        #expect(abs(s.coolestColor - 0.35) < 1e-12)
+        #expect(s.validated() == s)
+    }
+}

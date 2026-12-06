@@ -23,15 +23,15 @@ struct SettingsPage: View {
             section("Colour")
             SafeToggleRow(title: "Step between colours", footnote: "Discrete colours with a next-step marker",
                           isOn: binding(\.discreteColor), identifier: "settings.discrete")
-            SafeSliderRow(title: "Warmest colour", value: binding(\.warmestColor), range: 0...1,
+            SafeSliderRow(title: "Warmest colour", value: rangeBinding(\.warmestColor, { $0.setWarmestColor($1) }), range: 0...1,
                           step: 0.01, format: Self.colorName, identifier: "settings.warmest")
-            SafeSliderRow(title: "Coolest colour", value: binding(\.coolestColor), range: 0...1,
+            SafeSliderRow(title: "Coolest colour", value: rangeBinding(\.coolestColor, { $0.setCoolestColor($1) }), range: 0...1,
                           step: 0.01, format: Self.colorName, identifier: "settings.coolest")
 
             section("Intensity")
-            SafeSliderRow(title: "Minimum", value: binding(\.minIntensity), range: 0...1, step: 0.01,
+            SafeSliderRow(title: "Minimum", value: rangeBinding(\.minIntensity, { $0.setMinIntensity($1) }), range: 0...1, step: 0.01,
                           format: Self.percent, identifier: "settings.minIntensity")
-            SafeSliderRow(title: "Maximum", value: binding(\.maxIntensity), range: 0...1, step: 0.01,
+            SafeSliderRow(title: "Maximum", value: rangeBinding(\.maxIntensity, { $0.setMaxIntensity($1) }), range: 0...1, step: 0.01,
                           format: Self.percent, identifier: "settings.maxIntensity")
 
             section("Meters")
@@ -78,6 +78,12 @@ struct SettingsPage: View {
 
     private func note(_ text: String) -> some View {
         Text(text).font(.caption).foregroundStyle(Color(palette.secondaryText))
+    }
+
+    private func rangeBinding(_ keyPath: KeyPath<Settings, Double>,
+                              _ setter: @escaping (inout Settings, Double) -> Void) -> Binding<Double> {
+        Binding(get: { controller.settings[keyPath: keyPath] },
+                set: { v in controller.updateSettings { setter(&$0, v) } })
     }
 
     private func binding<T>(_ keyPath: WritableKeyPath<Settings, T>) -> Binding<T> {

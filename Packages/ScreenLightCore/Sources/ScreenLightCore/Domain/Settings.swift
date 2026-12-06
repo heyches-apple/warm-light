@@ -56,6 +56,13 @@ public struct Settings: Equatable, Sendable, Codable {
         return s
     }
 
+    // Editing one end of a range never moves the other end: the edited value stops at the
+    // minimum span instead (validated() alone would reorder/swap, which is confusing in a UI).
+    public mutating func setMinIntensity(_ v: Double) { minIntensity = v.clamped(0, maxIntensity - Settings.minimumSpan) }
+    public mutating func setMaxIntensity(_ v: Double) { maxIntensity = v.clamped(minIntensity + Settings.minimumSpan, 1) }
+    public mutating func setWarmestColor(_ v: Double) { warmestColor = v.clamped(0, coolestColor - Settings.minimumSpan) }
+    public mutating func setCoolestColor(_ v: Double) { coolestColor = v.clamped(warmestColor + Settings.minimumSpan, 1) }
+
     /// Orders and clamps a lower/upper pair, enforcing `minimumSpan`. Invalid input falls back
     /// to defaults rather than producing an empty range.
     static func orderedSpan(_ a: Double, _ b: Double, defaults: (Double, Double)) -> (Double, Double) {
