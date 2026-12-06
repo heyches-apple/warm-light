@@ -1,0 +1,17 @@
+# Inactive until the owner creates a GitHub remote. Engineering checks only; never device acceptance.
+name: ci
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  verify:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_16.4.app || xcodebuild -version
+      - name: Verify (core tests, lint, simulator build + UI tests)
+        env:
+          SL_DESTINATION: platform=iOS Simulator,name=iPhone 16
+        run: scripts/verify.sh full
