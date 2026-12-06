@@ -25,5 +25,6 @@
 - Final app name (working name "Screen Light"), bundle identifier, development team.
 - Supporter platform (Ko-fi / GitHub Sponsors / Patreon), public roadmap/issue tracker URLs, and
   a current check of storefront link rules before any external link ships (D-12).
-- Whether to create a Git remote and where; CI (`.github/workflows/ci.yml`) only runs once one exists.
+- Authorization to push `main` to `origin` (local commits are not pushed). CI
+  (`.github/workflows/ci.yml`) runs on push; whether its macOS runner/Xcode selection works is unverified.
 - Native calibration sign-off for spectrum, brightness curve and gesture tuning.

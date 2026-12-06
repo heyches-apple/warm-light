@@ -17,8 +17,8 @@ trials, accounts, tracking, payments or required network. Approved product spec:
 ## Workflow rules
 - **Trunk-based on `main` only.** No feature, worktree or PR branches. Commit small, coherent,
   tested increments directly on `main`.
-- No remote is configured. Do not add remotes, push, publish, archive for distribution or set up
-  payments without explicit owner authorization.
+- The GitHub remote `origin` is the only remote. Push to it only when the owner authorizes;
+  never add remotes, publish, archive for distribution or set up payments without authorization.
 - No third-party dependencies without a recorded decision in `docs/DECISIONS.md`.
 - Never commit signing identities: team IDs and real bundle IDs go in the git-ignored
   `Config/Signing.local.xcconfig`.

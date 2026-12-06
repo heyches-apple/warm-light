@@ -98,6 +98,10 @@ background). Control Center controls and Lock Screen widgets are **not** impleme
 widget extension target, an App Group for shared data and signing configuration, and could not be
 built or verified without Xcode. *Revisit:* after core device acceptance.
 
+**D-15 Remote.** `origin` (GitHub) exists from the initial commit. Work is committed on local
+`main` and not pushed without explicit owner authorization (Core default; the package permits pushing
+only to an authorized remote).
+
 **D-14 Verification without Xcode.** The build machine has only Command Line Tools. App sources
 are type-checked against the Mac Catalyst UIKit/SwiftUI/AppIntents interfaces in the macOS SDK
 (`scripts/typecheck-app.sh`). This catches compile errors but is not an iOS build; the UI-test

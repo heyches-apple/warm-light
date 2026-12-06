@@ -1,4 +1,4 @@
-# Inactive until the owner creates a GitHub remote. Engineering checks only; never device acceptance.
+# Runs on push to main once pushed to origin (unverified). Engineering checks only; never device acceptance.
 name: ci
 on:
   push:
