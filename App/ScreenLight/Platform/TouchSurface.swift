@@ -6,13 +6,13 @@ import UIKit
 /// straight to the GestureEngine via the controller. No SwiftUI gesture recognizers compete.
 struct TouchSurface: UIViewRepresentable {
     let controller: LightController
-    let onScreenAvailable: (UIScreen) -> Void
+    let onWindowAvailable: (UIWindow) -> Void
 
     func makeUIView(context: Context) -> TouchSurfaceView {
         let view = TouchSurfaceView()
         view.onInput = { [weak controller] input in controller?.handleTouch(input) }
         view.onSizeChange = { [weak controller] in controller?.cancelGesture() }
-        view.onScreenAvailable = onScreenAvailable
+        view.onWindowAvailable = onWindowAvailable
         return view
     }
 
@@ -22,7 +22,7 @@ struct TouchSurface: UIViewRepresentable {
 final class TouchSurfaceView: UIView {
     var onInput: ((TouchInput) -> Void)?
     var onSizeChange: (() -> Void)?
-    var onScreenAvailable: ((UIScreen) -> Void)?
+    var onWindowAvailable: ((UIWindow) -> Void)?
     private weak var primary: UITouch?
     private var lastSize: CGSize = .zero
 
@@ -39,7 +39,7 @@ final class TouchSurfaceView: UIView {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        if let screen = window?.windowScene?.screen { onScreenAvailable?(screen) }
+        if let window { onWindowAvailable?(window) }
     }
 
     override func layoutSubviews() {

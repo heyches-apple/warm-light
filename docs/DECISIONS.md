@@ -57,8 +57,16 @@ blocks until all lift. *Revisit:* all constants with real hands at 60/120 Hz (G0
 restore on background/terminate; on interruptions restore only if not brighter than the visible
 light; render black while backgrounded (snapshot) and until brightness is acquired (launch);
 external changes become the baseline and the app stops writing until the next user adjustment;
-notifications within 0.75 s of our own write are echoes. *Revisit:* after device observation of
-UIScreen notification behaviour and auto-brightness interaction (G16–G18).
+notifications within 0.75 s of our own write are echoes. Backgrounding also adds a UIKit black cover view committed with
+`CATransaction.flush()` before the snapshot, removed only after brightness is re-acquired.
+Cancelling a timer mid-fade ramps output back up over 2 s instead of jumping.
+**Open device risks (independent review 2026-12-06):** (a) iOS may ignore `screen.brightness`
+writes made from `didEnterBackground`, leaving the system at the light's dim level — if observed,
+restore at `willResignActive` for app-switcher/lock; (b) auto-brightness rises are adopted as
+external changes, so the light can stay brighter than chosen until the next gesture — if observed,
+respect only decreases or only changes made while inactive.
+*Revisit:* after device observation of UIScreen notification behaviour and auto-brightness
+interaction (G16–G18).
 
 **D-09 Persistence and timer.** One versioned JSON envelope (`PersistedState`, schema 1) in
 Application Support, atomic writes, lenient per-field decoding with clamping, lossy favorites array

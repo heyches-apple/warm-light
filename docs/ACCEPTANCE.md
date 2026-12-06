@@ -7,6 +7,8 @@ Matrix definition: `docs/spec/ACCEPTANCE.md`. Methods: **A** automated, **D** ph
 | Date | Revision | Environment | Command | Result |
 |---|---|---|---|---|
 | 2026-12-06 | `af27c93` | macOS 15.7.9 (arm64), Command Line Tools only, Swift 6.1.2, no Xcode | `scripts/verify.sh full` | Core: **104/104 Swift Testing tests passed**. Plists, asset JSON, pbxproj, scheme: parse OK. App type-check (Catalyst SDK slice): **0 errors, 0 warnings**. xcodebuild iOS build, UI tests: **NOT RUN** (no Xcode). |
+| 2026-12-06 | `af27c93`…HEAD | same | Independent static review (read-only agent) of app layer, controller, brightness session | 12 findings; fixed: slider touch-down capture, root menu overflow, light scroll indicator, system-blue tint/buttons, snapshot cover, Siri parameter refresh, rename loss, UI-test scrolling, fade-cancel jump, pbxproj package link. Open device risks: D-08 (a), (b). |
+| 2026-12-06 | see `git log -1` after this row | same | `scripts/verify.sh full` | Core **106/106 passed**; lint OK; type-check 0 errors. xcodebuild NOT RUN. |
 | 2026-12-06 | `af27c93` | same | `grep` review for networking, URLs, StoreKit, ad and tracking APIs, UserDefaults | No matches in app or core sources (only the plist DTD header). Imports: Foundation, Observation, SwiftUI, UIKit, AppIntents, XCTest (tests). No package dependencies. |
 
 **Engineering status:** core implementation, automated core tests and documentation are complete.
@@ -32,7 +34,7 @@ Status per method: PASS · FAIL · NOT RUN · N/A. "A" cites the test suites/cas
 | G11 | PASS | NOT RUN | — | Brightness suite: strictly increasing, fine low end, continuous crossover, monotonic components, off ≠ minimum |
 | G12 | partial | NOT RUN | — | `noColorIsBrighterOrCoolerThanTheLight`, `offStatePaletteIsNoBrighterThanMinimumLight`, `readableMenusIsOptInAndKeepsHue`. Device inspection at red 2% / amber / white still required. |
 | G13 | PASS | NOT RUN | — | Favorites suite (CRUD, reorder, persist, delete last, 500 favorites, clamping); UI `testFavoritesCreateEditReorderDelete` (not run) |
-| G14 | PASS | NOT RUN | — | `timerStartsCancelsAndExpiresOff`, `fadeIsMonotonicAndDoesNotOverwriteSavedIntensity`, SleepTimer model tests; UI `testTimerStartAndCancel` (not run) |
+| G14 | PASS | NOT RUN | — | `cancellingMidFadeRampsUpWithoutJump`, `timerStartsCancelsAndExpiresOff`, `fadeIsMonotonicAndDoesNotOverwriteSavedIntensity`, SleepTimer model tests; UI `testTimerStartAndCancel` (not run) |
 | G15 | PASS | NOT RUN | — | `returningAfterExpiryInBackgroundDoesNotRelight`, `timerContinuesWhileBackgroundedAndIsStillRunningIfNotExpired`. Policy: D-09 |
 | G16 | PASS | NOT RUN | — | `baselineCapturedAndRestoredOnBackground`, `externallyChangedBaselineIsRecapturedNotStale`, `restoreHappensExactlyOncePerSession`, `externalChangeWhileActiveIsRespectedNotFought`, `ownWriteEchoIsNotTreatedAsExternal`, `rampReadbackRightAfterWriteIsNotAdoptedAsBaseline` |
 | G17 | PASS | NOT RUN | — | `interruptionDoesNotBrightenVisibleLight`, `interruptionRestoresDimmerBaselineImmediately`, `controlCenterChangeWhileInactiveBecomesBaseline`, `backgroundRendersBlackForSnapshotAndCancelsGesture`, `stateSurvivesInterruptionAndRotationCancel` |
@@ -72,6 +74,9 @@ unless measured). Start with an Xcode build (`scripts/verify.sh full` runs simul
    in Control Center while app is backgrounded, return, leave → new value restored; pull Control
    Center over the light → screen must not get brighter; incoming call; app switcher; rotation;
    force-quit from switcher (record what iOS does); hot device (record any throttling).
+   Specifically check D-08 risks: (a) after going Home from a dim light with a brighter baseline,
+   is system brightness restored? (b) with auto-brightness on, does a room-light change leave the
+   light brighter than chosen? App switcher thumbnail must be black.
 9. **G22:** VoiceOver: adjust intensity, actions rotor (Warmer/Cooler/Turn off/Lock/Open menu),
    menu navigation, favorites, timer; largest Dynamic Type; Reduce Motion.
 10. **G23:** iPhone portrait/landscape, iPad all orientations: meters inside safe areas, light fills screen.

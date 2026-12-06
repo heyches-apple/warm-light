@@ -22,7 +22,12 @@ struct MenuOverlay: View {
 
             Group {
                 if page == .root {
-                    root.padding(18)
+                    // Fits without scrolling in portrait; scrolls in landscape / large text.
+                    ViewThatFits(in: .vertical) {
+                        root.padding(18)
+                        ScrollView { root.padding(18) }
+                            .scrollIndicators(.hidden)
+                    }
                 } else {
                     ScrollView {
                         Group {
@@ -36,6 +41,7 @@ struct MenuOverlay: View {
                         .padding(18)
                     }
                     .scrollBounceBehavior(.basedOnSize)
+                    .scrollIndicators(.hidden)   // system indicator is a neutral light bar
                 }
             }
             .frame(maxWidth: 460)
@@ -52,6 +58,7 @@ struct MenuOverlay: View {
             .accessibilityAction(.escape) { controller.closeMenu() }
         }
         .foregroundStyle(Color(palette.text))
+        .buttonStyle(.plain)                     // no system blue/grey button rendering
     }
 
     private var root: some View {

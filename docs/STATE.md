@@ -10,7 +10,7 @@
   brightness ownership, keep-awake, persistence, accessibility.
 - Enhancements done in-app: App Intents / App Shortcuts (Siri, Shortcuts, Action Button), Home
   Screen quick actions.
-- Automated: 104 core tests pass; app type-checks against the Catalyst SDK slice. See `docs/ACCEPTANCE.md`.
+- Automated: 106 core tests pass; app type-checks against the Catalyst SDK slice. See `docs/ACCEPTANCE.md`.
 - **Never built for iOS:** the build machine has no Xcode. Project, UI tests and runtime are unverified.
 
 **NEXT** (in order)

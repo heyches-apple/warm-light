@@ -387,6 +387,7 @@
 /* Begin XCSwiftPackageProductDependency section */
 		5C1000000000000000000015 /* ScreenLightCore */ = {
 			isa = XCSwiftPackageProductDependency;
+			package = 5C1000000000000000000016 /* XCLocalSwiftPackageReference "Packages/ScreenLightCore" */;
 			productName = ScreenLightCore;
 		};
 /* End XCSwiftPackageProductDependency section */

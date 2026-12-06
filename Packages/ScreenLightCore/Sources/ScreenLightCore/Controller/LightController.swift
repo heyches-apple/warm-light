@@ -50,6 +50,8 @@ public final class LightController {
     @ObservationIgnored private var meterHideAt: Double?
     @ObservationIgnored private var lockHintHideAt: Double?
     @ObservationIgnored private var saveAt: Double?
+    /// After cancelling a timer mid-fade, output ramps back up instead of jumping (no flash).
+    @ObservationIgnored private var recovery: (start: Double, from: Double)?
     @ObservationIgnored private var idleTimerDisabled: Bool?
     @ObservationIgnored private var lastHapticTime: Double = -.infinity
     @ObservationIgnored private(set) var scenePhase: ScenePhase = .background
@@ -62,6 +64,7 @@ public final class LightController {
     public static let fadeTickInterval = 0.1
     public static let hapticMinInterval = 0.06
     public static let accessibilityIntensityStep = 0.05
+    public static let fadeRecoveryDuration = 2.0
 
     public init(store: StateStore,
                 driver: DisplayDriver,
@@ -353,13 +356,18 @@ public final class LightController {
         let duration = settings.timerMinutes * 60
         let fade = settings.timerFade ? min(settings.timerFadeMinutes * 60, duration) : 0
         timer = SleepTimer(startedAt: clock.continuous, duration: duration, fadeDuration: fade)
+        recovery = nil
         fadeFactor = 1
         refreshWake()
     }
 
     public func cancelTimer() {
         timer = nil
-        fadeFactor = 1
+        if fadeFactor < 1 {
+            recovery = (clock.uptime, fadeFactor)
+        } else {
+            fadeFactor = 1
+        }
         pushOutput(userInitiated: false)
         refreshWake()
     }
@@ -369,7 +377,18 @@ public final class LightController {
     /// Evaluates fade and expiry. Expiry turns the light off (releasing keep-awake) without
     /// touching the saved intensity.
     private func evaluateTimer() {
-        guard let timer else { if fadeFactor != 1 { fadeFactor = 1 }; return }
+        guard let timer else {
+            if let r = recovery {
+                let t = ((clock.uptime - r.start) / LightController.fadeRecoveryDuration).unitClamped
+                let factor = r.from + (1 - r.from) * t
+                if t >= 1 { recovery = nil }
+                if factor != fadeFactor { fadeFactor = factor; pushOutput(userInitiated: false) }
+            } else if fadeFactor != 1 {
+                fadeFactor = 1
+                pushOutput(userInitiated: false)
+            }
+            return
+        }
         let now = clock.continuous
         if timer.isExpired(at: now) {
             self.timer = nil
@@ -531,6 +550,7 @@ public final class LightController {
     /// Earliest uptime at which `tick()` has work to do.
     public var nextDeadline: Double? {
         var candidates = [engine.nextDeadline, meterHideAt, lockHintHideAt, saveAt].compactMap { $0 }
+        if recovery != nil { candidates.append(clock.uptime + LightController.fadeTickInterval) }
         if let timer, scenePhase != .background {
             let nowC = clock.continuous, nowU = clock.uptime
             if timer.isFading(at: nowC) || timer.fadeDuration == 0 && timer.remaining(at: nowC) < LightController.fadeTickInterval {

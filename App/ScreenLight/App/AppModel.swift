@@ -12,6 +12,10 @@ final class AppModel {
     private let scheduler = MainActorWakeScheduler()
     private var lifecycleStarted = false
     private var observers: [NSObjectProtocol] = []
+    private weak var window: UIWindow?
+    /// UIKit-level black cover committed synchronously on background, so the app-switcher
+    /// snapshot can never show the lit screen even if SwiftUI has not redrawn yet.
+    private var snapshotCover: UIView?
 
     /// UI tests launch with this argument to get a fresh, in-memory store.
     static let uiTestingArgument = "-ui-testing"
@@ -27,11 +31,14 @@ final class AppModel {
 
     /// Called once the light surface is in a window and its screen is known. Lifecycle only
     /// starts here so the first brightness capture reads the real screen.
-    func screenAvailable(_ screen: UIScreen) {
+    func windowAvailable(_ window: UIWindow) {
+        self.window = window
+        guard let screen = window.windowScene?.screen else { return }
         driver.screen = screen
         guard !lifecycleStarted else { return }
         lifecycleStarted = true
         observe()
+        refreshShortcutParameters()
         let state = UIApplication.shared.applicationState
         if state != .background { controller.sceneWillEnterForeground() }
         if state == .active { controller.sceneDidBecomeActive() }
@@ -47,15 +54,41 @@ final class AppModel {
                 }
             })
         }
-        on(UIScene.willEnterForegroundNotification) { $0.sceneWillEnterForeground() }
+        on(UIScene.willEnterForegroundNotification) { [weak self] controller in
+            controller.sceneWillEnterForeground()   // brightness acquired first…
+            self?.removeSnapshotCover()             // …then the light is uncovered
+        }
         on(UIScene.didActivateNotification) { $0.sceneDidBecomeActive() }
         on(UIScene.willDeactivateNotification) { $0.sceneWillResignActive() }
-        on(UIScene.didEnterBackgroundNotification) { controller in
+        on(UIScene.didEnterBackgroundNotification) { [weak self] controller in
+            self?.installSnapshotCover()
             controller.sceneDidEnterBackground()
             QuickActions.update(favorites: controller.favorites)
+            self?.refreshShortcutParameters()
         }
         on(UIApplication.willTerminateNotification) { $0.appWillTerminate() }
         on(UIScreen.brightnessDidChangeNotification) { $0.systemBrightnessChanged() }
+    }
+
+    private func installSnapshotCover() {
+        guard let window, snapshotCover == nil else { return }
+        let cover = UIView(frame: window.bounds)
+        cover.backgroundColor = .black
+        cover.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        cover.isUserInteractionEnabled = false
+        window.addSubview(cover)
+        snapshotCover = cover
+        CATransaction.flush()
+    }
+
+    private func removeSnapshotCover() {
+        snapshotCover?.removeFromSuperview()
+        snapshotCover = nil
+    }
+
+    /// Lets Siri/Shortcuts learn new or renamed favorites for the parameterized phrase.
+    private func refreshShortcutParameters() {
+        ScreenLightShortcuts.updateAppShortcutParameters()
     }
 
     func perform(_ command: LaunchCommand) {

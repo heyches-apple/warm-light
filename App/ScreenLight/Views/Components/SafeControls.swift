@@ -150,7 +150,10 @@ struct SafeSliderRow: View {
                 }
                 .frame(maxHeight: .infinity)
                 .contentShape(Rectangle())
-                .gesture(DragGesture(minimumDistance: 0).onChanged { g in
+                // Minimum distance + horizontal intent: a finger landing here to scroll the page
+                // never changes the value (an accidental "Minimum" change could brighten the light).
+                .gesture(DragGesture(minimumDistance: 8).onChanged { g in
+                    guard abs(g.translation.width) > abs(g.translation.height) else { return }
                     let f = (g.location.x / max(geo.size.width, 1)).unitClamped
                     set(range.lowerBound + f * (range.upperBound - range.lowerBound))
                 })

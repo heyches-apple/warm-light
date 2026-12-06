@@ -45,6 +45,7 @@ final class ScreenLightUITests: XCTestCase {
         app.buttons["favorites.edit"].tap()
         let name = app.textFields["favorite.4.name"]
         XCTAssertTrue(name.waitForExistence(timeout: 1))
+        name.swipeUpUntilHittable(in: app)
         name.tap()
         name.press(forDuration: 1.0)
         if app.menuItems["Select All"].waitForExistence(timeout: 1) { app.menuItems["Select All"].tap() }
@@ -105,7 +106,12 @@ final class ScreenLightUITests: XCTestCase {
 
 private extension XCUIElement {
     func swipeUpUntilHittable(in app: XCUIApplication, attempts: Int = 6) {
+        // Drag along the panel's left padding (x ≈ 5%), where no slider can capture the touch.
         var n = 0
-        while !isHittable && n < attempts { app.swipeUp(); n += 1 }
+        while !isHittable && n < attempts {
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.85))
+            start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.35)))
+            n += 1
+        }
     }
 }

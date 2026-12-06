@@ -5,7 +5,7 @@ import SwiftUI
 /// and the hidden menu. No persistent controls (PRODUCT "Core interaction").
 struct LightScreen: View {
     let controller: LightController
-    let onScreenAvailable: (UIScreen) -> Void
+    let onWindowAvailable: (UIWindow) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -15,7 +15,7 @@ struct LightScreen: View {
                 .ignoresSafeArea()
                 .accessibilityHidden(true)
 
-            TouchSurface(controller: controller, onScreenAvailable: onScreenAvailable)
+            TouchSurface(controller: controller, onWindowAvailable: onWindowAvailable)
                 .ignoresSafeArea()
                 .modifier(LightAccessibility(controller: controller))
 
@@ -37,6 +37,7 @@ struct LightScreen: View {
             }
         }
         .environment(\.safePalette, palette)
+        .tint(Color(palette.text))               // caret, selection, focus: never system blue
         // Opacity-only transitions: blending a darker layer over the light can never brighten it.
         .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: controller.metersVisible)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: controller.isMenuOpen)

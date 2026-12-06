@@ -254,3 +254,28 @@ struct BrightnessSessionTests {
         #expect(driver.writes.isEmpty)
     }
 }
+
+@MainActor
+@Suite("Timer cancel during fade")
+struct TimerCancelRecoveryTests {
+    @Test func cancellingMidFadeRampsUpWithoutJump() {
+        var s = PersistedState(); s.settings.timerMinutes = 10; s.settings.timerFadeMinutes = 5
+        s.lastLevel = LightLevel(intensity: 0.8, colorPosition: 0.5)
+        let h = Harness(state: s)
+        h.controller.startTimer()
+        h.wait(8 * 60)                                   // 3 of 5 fade minutes elapsed
+        let faded = h.controller.fadeFactor
+        #expect(faded < 0.5)
+        h.controller.cancelTimer()
+        #expect(h.controller.fadeFactor == faded)       // no instant jump
+        var prev = faded
+        for _ in 0..<25 {
+            h.wait(0.1)
+            #expect(h.controller.fadeFactor >= prev)
+            #expect(h.controller.fadeFactor - prev < 0.1)   // gradual
+            prev = h.controller.fadeFactor
+        }
+        #expect(h.controller.fadeFactor == 1)
+        #expect(h.controller.level.intensity == 0.8)
+    }
+}

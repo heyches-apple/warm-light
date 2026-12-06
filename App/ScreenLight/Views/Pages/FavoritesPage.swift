@@ -126,6 +126,8 @@ struct FavoriteEditRow: View {
         .padding(12)
         .background(RoundedRectangle(cornerRadius: 12).fill(Color(palette.controlTrack)))
         .onAppear { name = favorite.name }
+        // Done / scrim can remove the row while the field is focused: never lose typed text.
+        .onDisappear { if name != favorite.name { controller.renameFavorite(id: favorite.id, to: name) } }
         .onChange(of: favorite.name) { _, new in if !focused { name = new } }
     }
 
