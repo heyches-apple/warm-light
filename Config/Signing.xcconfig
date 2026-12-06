@@ -1,0 +1,7 @@
+// Owner-controlled signing/identity configuration (committed defaults are placeholders).
+// UNRESOLVED owner decisions: final product name, bundle identifier, development team.
+// Put real values in Config/Signing.local.xcconfig (git-ignored) — team IDs are account
+// identifiers and stay out of the repository.
+SL_BUNDLE_ID = local.screenlight.app
+DEVELOPMENT_TEAM =
+#include? "Signing.local.xcconfig"

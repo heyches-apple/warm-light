@@ -502,7 +502,9 @@ public final class LightController {
         haptics.play(kind)
     }
 
+    /// Suppressed while off: nothing may light up in the off state (G07).
     private func showLockHint(now: Double) {
+        guard isOn else { return }
         lockHintVisible = true
         lockHintHideAt = now + LightController.lockHintDuration
     }

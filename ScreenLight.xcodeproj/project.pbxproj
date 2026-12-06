@@ -1,0 +1,395 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		5C1000000000000000000017 /* ScreenLightCore in Frameworks */ = {isa = PBXBuildFile; productRef = 5C1000000000000000000015 /* ScreenLightCore */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		5C1000000000000000000026 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 5C1000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5C1000000000000000000010;
+			remoteInfo = ScreenLight;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		5C1000000000000000000007 /* ScreenLight-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "ScreenLight-Info.plist"; sourceTree = "<group>"; };
+		5C1000000000000000000008 /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
+		5C1000000000000000000009 /* ScreenLight.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ScreenLight.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		5C100000000000000000000A /* ScreenLightUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ScreenLightUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		5C1000000000000000000003 /* ScreenLight */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = App/ScreenLight;
+			sourceTree = "<group>";
+		};
+		5C1000000000000000000004 /* ScreenLightUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = App/ScreenLightUITests;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		5C1000000000000000000013 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5C1000000000000000000017 /* ScreenLightCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5C1000000000000000000023 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		5C1000000000000000000002 = {
+			isa = PBXGroup;
+			children = (
+				5C1000000000000000000003 /* ScreenLight */,
+				5C1000000000000000000004 /* ScreenLightUITests */,
+				5C1000000000000000000005 /* Config */,
+				5C1000000000000000000006 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		5C1000000000000000000005 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				5C1000000000000000000007 /* ScreenLight-Info.plist */,
+				5C1000000000000000000008 /* Signing.xcconfig */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
+		5C1000000000000000000006 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				5C1000000000000000000009 /* ScreenLight.app */,
+				5C100000000000000000000A /* ScreenLightUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		5C1000000000000000000010 /* ScreenLight */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5C1000000000000000000011 /* Build configuration list for PBXNativeTarget "ScreenLight" */;
+			buildPhases = (
+				5C1000000000000000000012 /* Sources */,
+				5C1000000000000000000013 /* Frameworks */,
+				5C1000000000000000000014 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				5C1000000000000000000003 /* ScreenLight */,
+			);
+			name = ScreenLight;
+			packageProductDependencies = (
+				5C1000000000000000000015 /* ScreenLightCore */,
+			);
+			productName = ScreenLight;
+			productReference = 5C1000000000000000000009 /* ScreenLight.app */;
+			productType = "com.apple.product-type.application";
+		};
+		5C1000000000000000000020 /* ScreenLightUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5C1000000000000000000021 /* Build configuration list for PBXNativeTarget "ScreenLightUITests" */;
+			buildPhases = (
+				5C1000000000000000000022 /* Sources */,
+				5C1000000000000000000023 /* Frameworks */,
+				5C1000000000000000000024 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				5C1000000000000000000025 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				5C1000000000000000000004 /* ScreenLightUITests */,
+			);
+			name = ScreenLightUITests;
+			productName = ScreenLightUITests;
+			productReference = 5C100000000000000000000A /* ScreenLightUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		5C1000000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					5C1000000000000000000010 = {
+						CreatedOnToolsVersion = 16.0;
+					};
+					5C1000000000000000000020 = {
+						CreatedOnToolsVersion = 16.0;
+						TestTargetID = 5C1000000000000000000010;
+					};
+				};
+			};
+			buildConfigurationList = 5C1000000000000000000030 /* Build configuration list for PBXProject "ScreenLight" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 5C1000000000000000000002;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				5C1000000000000000000016 /* XCLocalSwiftPackageReference "Packages/ScreenLightCore" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 5C1000000000000000000006 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				5C1000000000000000000010 /* ScreenLight */,
+				5C1000000000000000000020 /* ScreenLightUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		5C1000000000000000000014 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5C1000000000000000000024 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		5C1000000000000000000012 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5C1000000000000000000022 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		5C1000000000000000000025 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5C1000000000000000000010 /* ScreenLight */;
+			targetProxy = 5C1000000000000000000026 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		5C1000000000000000000031 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		5C1000000000000000000032 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		5C1000000000000000000033 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 5C1000000000000000000008 /* Signing.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = "Config/ScreenLight-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(SL_BUNDLE_ID)";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		5C1000000000000000000034 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 5C1000000000000000000008 /* Signing.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = "Config/ScreenLight-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(SL_BUNDLE_ID)";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		5C1000000000000000000035 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 5C1000000000000000000008 /* Signing.xcconfig */;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(SL_BUNDLE_ID).uitests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = ScreenLight;
+			};
+			name = Debug;
+		};
+		5C1000000000000000000036 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 5C1000000000000000000008 /* Signing.xcconfig */;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(SL_BUNDLE_ID).uitests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = ScreenLight;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		5C1000000000000000000011 /* Build configuration list for PBXNativeTarget "ScreenLight" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5C1000000000000000000033 /* Debug */,
+				5C1000000000000000000034 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		5C1000000000000000000021 /* Build configuration list for PBXNativeTarget "ScreenLightUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5C1000000000000000000035 /* Debug */,
+				5C1000000000000000000036 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		5C1000000000000000000030 /* Build configuration list for PBXProject "ScreenLight" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5C1000000000000000000031 /* Debug */,
+				5C1000000000000000000032 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		5C1000000000000000000016 /* XCLocalSwiftPackageReference "Packages/ScreenLightCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/ScreenLightCore;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		5C1000000000000000000015 /* ScreenLightCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ScreenLightCore;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 5C1000000000000000000001 /* Project object */;
+}

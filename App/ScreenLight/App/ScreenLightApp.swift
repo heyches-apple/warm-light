@@ -1,0 +1,38 @@
+import ScreenLightCore
+import SwiftUI
+import UIKit
+
+@main
+struct ScreenLightApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+
+    var body: some Scene {
+        WindowGroup {
+            LightScreen(controller: AppModel.shared.controller,
+                        onScreenAvailable: { AppModel.shared.screenAvailable($0) })
+        }
+    }
+}
+
+/// Needed only to route Home Screen quick actions through a scene delegate.
+final class AppDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication,
+                     configurationForConnecting connectingSceneSession: UISceneSession,
+                     options: UIScene.ConnectionOptions) -> UISceneConfiguration {
+        if let item = options.shortcutItem, let command = QuickActions.command(for: item) {
+            IntentRouter.shared.request(command)
+        }
+        let config = UISceneConfiguration(name: nil, sessionRole: connectingSceneSession.role)
+        config.delegateClass = SceneDelegate.self
+        return config
+    }
+}
+
+final class SceneDelegate: NSObject, UIWindowSceneDelegate {
+    func windowScene(_ windowScene: UIWindowScene, performActionFor shortcutItem: UIApplicationShortcutItem,
+                     completionHandler: @escaping (Bool) -> Void) {
+        guard let command = QuickActions.command(for: shortcutItem) else { completionHandler(false); return }
+        IntentRouter.shared.request(command)
+        completionHandler(true)
+    }
+}

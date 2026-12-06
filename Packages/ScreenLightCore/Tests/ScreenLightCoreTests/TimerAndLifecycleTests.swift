@@ -174,6 +174,7 @@ struct TimerAndLifecycleTests {
     @Test func controlCenterChangeWhileInactiveBecomesBaseline() {
         let h = Harness(systemBrightness: 0.8)
         h.controller.sceneWillResignActive()
+        h.clock.advance(2)                                // a human-speed slider change
         h.driver.externalChange(to: 0.6)
         h.controller.sceneDidBecomeActive()
         #expect(h.driver.brightness == h.controller.output.hardwareBrightness)
@@ -229,5 +230,27 @@ struct TimerAndLifecycleTests {
         #expect(h.scheduler.requested != nil)
         h.wait(2)
         #expect(h.scheduler.requested == nil)
+    }
+}
+
+@MainActor
+@Suite("Brightness session edge cases")
+struct BrightnessSessionTests {
+    @Test func rampReadbackRightAfterWriteIsNotAdoptedAsBaseline() {
+        let clock = FakeClock()
+        let driver = FakeDisplayDriver(brightness: 0.8)
+        let session = BrightnessSession(driver: driver, clock: clock)
+        session.acquire(target: 0.1)
+        driver.externalChange(to: 0.45)          // hardware still ramping toward 0.1
+        session.reconcileAfterInactive(target: 0.1)
+        session.relinquish(allowBrightening: true)
+        #expect(driver.brightness == 0.8)
+    }
+
+    @Test func relinquishWithoutAcquireIsNoop() {
+        let driver = FakeDisplayDriver(brightness: 0.4)
+        let session = BrightnessSession(driver: driver, clock: FakeClock())
+        #expect(!session.relinquish(allowBrightening: true))
+        #expect(driver.writes.isEmpty)
     }
 }

@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Screen Light verification entry point. Levels:
+#   quick  — core unit tests (swift test)                         [any Mac with Swift 6]
+#   full   — quick + app type-check + plist/project lint
+#            + xcodebuild build/test on a simulator when Xcode is installed
+# Writes a one-line summary per step and exits non-zero on the first failure.
+# This proves engineering checks only; it does NOT prove physical-device acceptance.
+set -euo pipefail
+LEVEL="${1:-quick}"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+LOG_DIR="${TMPDIR:-/tmp}/screenlight-verify"; mkdir -p "$LOG_DIR"
+
+step() { echo "▶ $1"; }
+pass() { echo "  PASS $1"; }
+
+step "core tests (swift test)"
+swift test --package-path Packages/ScreenLightCore >"$LOG_DIR/core-tests.log" 2>&1 || { tail -40 "$LOG_DIR/core-tests.log"; echo "  FAIL core tests (log: $LOG_DIR/core-tests.log)"; exit 1; }
+pass "$(grep -E 'Test run with [0-9]+ tests' "$LOG_DIR/core-tests.log" | tail -1 | sed 's/^[^T]*//')"
+
+[[ "$LEVEL" == "quick" ]] && exit 0
+
+step "plist / project lint"
+plutil -lint Config/ScreenLight-Info.plist App/ScreenLight/PrivacyInfo.xcprivacy ScreenLight.xcodeproj/project.pbxproj >/dev/null
+for f in $(find App/ScreenLight/Assets.xcassets -name Contents.json); do python3 -I -m json.tool "$f" >/dev/null; done
+xmllint --noout ScreenLight.xcodeproj/xcshareddata/xcschemes/ScreenLight.xcscheme 2>/dev/null || plutil -lint ScreenLight.xcodeproj/xcshareddata/xcschemes/ScreenLight.xcscheme >/dev/null
+pass "plists, asset catalog JSON, pbxproj and scheme parse"
+
+if command -v xcodebuild >/dev/null 2>&1 && xcodebuild -version >/dev/null 2>&1; then
+  step "xcodebuild test (iOS Simulator)"
+  DEST="${SL_DESTINATION:-platform=iOS Simulator,name=iPhone 16}"
+  xcodebuild -project ScreenLight.xcodeproj -scheme ScreenLight -destination "$DEST" test >"$LOG_DIR/xcodebuild.log" 2>&1 \
+    || { grep -E "error:|failed|FAILED" "$LOG_DIR/xcodebuild.log" | head -40; echo "  FAIL xcodebuild (log: $LOG_DIR/xcodebuild.log)"; exit 1; }
+  pass "xcodebuild test on $DEST"
+else
+  step "app type-check (Mac Catalyst SDK slice — Xcode not installed)"
+  "$ROOT/scripts/typecheck-app.sh" >"$LOG_DIR/typecheck.log" 2>&1 || { cat "$LOG_DIR/typecheck.log" | grep -E "error" | head -40; echo "  FAIL type-check (log: $LOG_DIR/typecheck.log)"; exit 1; }
+  pass "app sources type-check against UIKit/SwiftUI/AppIntents (Catalyst); NOT an iOS build"
+  echo "  NOT RUN xcodebuild iOS build/UI tests: Xcode unavailable"
+fi

@@ -78,7 +78,8 @@ public final class BrightnessSession {
     public func reconcileAfterInactive(target: Double) {
         guard baseline != nil else { acquire(target: target); return }
         let value = driver.brightness.unitClamped
-        if let lastWritten, abs(value - lastWritten) > BrightnessSession.epsilon {
+        let outsideGrace = clock.uptime - lastWriteTime >= BrightnessSession.ownWriteGrace
+        if outsideGrace, let lastWritten, abs(value - lastWritten) > BrightnessSession.epsilon {
             baseline = value
         }
         yieldedToExternalChange = false
