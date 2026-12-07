@@ -12,6 +12,9 @@ struct ScreenLightApp: App {
                      tools: AppModel.shared.controller.tools,
                      services: AppModel.shared.services,
                      onWindowAvailable: { AppModel.shared.windowAvailable($0) })
+                .onOpenURL { url in
+                    if let command = LaunchCommand(url: url) { IntentRouter.shared.request(command) }
+                }
         }
     }
 }

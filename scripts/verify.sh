@@ -21,10 +21,11 @@ pass "$(grep -E 'Test run with [0-9]+ tests' "$LOG_DIR/core-tests.log" | tail -1
 [[ "$LEVEL" == "quick" ]] && exit 0
 
 step "plist / project lint"
-plutil -lint Config/ScreenLight-Info.plist App/ScreenLight/PrivacyInfo.xcprivacy ScreenLight.xcodeproj/project.pbxproj >/dev/null
+plutil -lint Config/ScreenLight-Info.plist Config/ScreenLightWidgets-Info.plist App/ScreenLight/PrivacyInfo.xcprivacy ScreenLight.xcodeproj/project.pbxproj >/dev/null
 for f in $(find App/ScreenLight/Assets.xcassets -name Contents.json); do python3 -I -m json.tool "$f" >/dev/null; done
 xmllint --noout ScreenLight.xcodeproj/xcshareddata/xcschemes/ScreenLight.xcscheme 2>/dev/null || plutil -lint ScreenLight.xcodeproj/xcshareddata/xcschemes/ScreenLight.xcscheme >/dev/null
-pass "plists, asset catalog JSON, pbxproj and scheme parse"
+python3 -I scripts/lint-project.py >/dev/null || { python3 -I scripts/lint-project.py; exit 1; }
+pass "plists, asset catalog JSON, pbxproj and scheme parse; project object graph consistent"
 
 step "deployment-target consistency (iOS 16 baseline, DECISIONS D-01)"
 MIN_IOS="16.0"
@@ -43,6 +44,6 @@ if command -v xcodebuild >/dev/null 2>&1 && xcodebuild -version >/dev/null 2>&1;
 else
   step "app type-check (Mac Catalyst SDK slice — Xcode not installed)"
   "$ROOT/scripts/typecheck-app.sh" >"$LOG_DIR/typecheck.log" 2>&1 || { cat "$LOG_DIR/typecheck.log" | grep -E "error" | head -40; echo "  FAIL type-check (log: $LOG_DIR/typecheck.log)"; exit 1; }
-  pass "app sources type-check against UIKit/SwiftUI/AppIntents (Catalyst); NOT an iOS build"
+  pass "app + widget sources type-check against the iOS 16 Catalyst slice; NOT an iOS build"
   echo "  NOT RUN xcodebuild iOS build/UI tests: Xcode unavailable"
 fi

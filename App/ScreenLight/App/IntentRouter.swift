@@ -7,6 +7,24 @@ import UIKit
 enum LaunchCommand: Equatable, Sendable {
     case lastLight
     case favorite(UUID)
+
+    static let urlScheme = "screenlight"
+
+    /// `screenlight://light` and `screenlight://favorite/<uuid>` (widgets, controls). Any app or
+    /// web page can open a URL scheme, so it can only ever reach the screen light — never the
+    /// torch, camera or microphone (DECISIONS D-19). Unknown URLs are ignored.
+    init?(url: URL) {
+        guard url.scheme?.lowercased() == LaunchCommand.urlScheme else { return nil }
+        switch url.host?.lowercased() {
+        case "light":
+            self = .lastLight
+        case "favorite":
+            guard let id = url.pathComponents.dropFirst().first.flatMap(UUID.init(uuidString:)) else { return nil }
+            self = .favorite(id)
+        default:
+            return nil
+        }
+    }
 }
 
 /// Queues commands that arrive before the app model is ready, then delivers them in order.
