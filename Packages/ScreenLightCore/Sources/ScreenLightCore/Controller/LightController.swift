@@ -1,7 +1,12 @@
 import Foundation
 import Combine
 
-/// The single authoritative app state and coordinator (DECISIONS D-03).
+/// The single authoritative app state and coordinator (DECISIONS D-03, D-16).
+///
+/// It owns the screen light and the app mode coordination: the secondary tools (rear torch,
+/// camera inspection) are a child `ToolController` that this object creates, routes gestures
+/// and lifecycle to, and derives display output and keep-awake from. There is still exactly one
+/// gesture engine, one brightness session and one wake scheduler.
 ///
 /// Gestures, favorites, timer, settings, lifecycle and accessibility all mutate state only
 /// through this main-actor object. It derives the effective display output and pushes it to the
@@ -56,6 +61,9 @@ public final class LightController: ObservableObject {
     private(set) var scenePhase: ScenePhase = .background
     public private(set) var lastSaveError: String?
 
+    /// Secondary tools (torch, inspection). Sole owner of their state; see ToolController.
+    public let tools: ToolController
+
     public enum ScenePhase: Equatable, Sendable { case active, inactive, background }
 
     public static let saveDebounce = 0.5
@@ -71,7 +79,10 @@ public final class LightController: ObservableObject {
                 clock: MonotonicClock = SystemClock(),
                 scheduler: WakeScheduler? = nil,
                 tuning: GestureTuning = .standard,
-                calibration: BrightnessCalibration = .standard) {
+                calibration: BrightnessCalibration = .standard,
+                camera: CameraDriver? = nil,
+                media: MediaDriver? = nil,
+                recognizer: RecognitionDriver? = nil) {
         self.store = store
         self.driver = driver
         self.haptics = haptics
@@ -89,7 +100,16 @@ public final class LightController: ObservableObject {
         engine.sensitivity = settings.sensitivity
         engine.momentum = settings.momentum
         self.engine = engine
+        self.tools = ToolController(camera: camera ?? UnavailableCameraDriver(),
+                                    media: media ?? NullMediaDriver(),
+                                    recognizer: recognizer ?? NullRecognitionDriver(),
+                                    clock: clock, prefs: persisted.tools,
+                                    doubleTapInterval: tuning.doubleTapInterval)
+        self.tools.host = self
     }
+
+    /// Current app mode (owned by `tools`). Always `.screenLight` at launch.
+    public var mode: AppMode { tools.mode }
 
     // MARK: - Derived output
 
@@ -99,9 +119,27 @@ public final class LightController: ObservableObject {
     public var selectedColor: RGB { Spectrum.emittedColor(at: level.colorPosition, discrete: settings.discreteColor) }
 
     public var output: DisplayOutput {
+        switch tools.mode {
+        case .screenLight:
+            return screenLightOutput
+        case .torch:
+            // Nearly black screen; backlight no brighter than the screen light was (and never
+            // above the ceiling), so switching to the torch never brightens the display.
+            return DisplayOutput(hardwareBrightness: min(screenLightOutput.hardwareBrightness, LightController.torchScreenCeiling),
+                                 pixelScale: 0, color: .black, isOff: false)
+        case .inspection:
+            return DisplayOutput(hardwareBrightness: tools.prefs.previewBrightness, pixelScale: 0, color: .black, isOff: false)
+        }
+    }
+
+    /// What the screen light would emit, regardless of mode.
+    public var screenLightOutput: DisplayOutput {
         guard isOn else { return .off }
         return BrightnessMapping.output(intensity: effectiveIntensity, color: selectedColor, calibration: calibration)
     }
+
+    /// Display backlight ceiling while the rear torch is in use.
+    public static let torchScreenCeiling = 0.3
 
     /// What the full-screen surface paints right now.
     public var renderColor: RGB { displayActive ? output.color : .black }
@@ -109,6 +147,11 @@ public final class LightController: ObservableObject {
     /// Palette for every app-controlled surface. When off, uses the dimmest light of the selected
     /// hue so menus stay visible without exceeding the app's minimum light.
     public var palette: SafePalette {
+        if tools.mode != .screenLight {
+            // Tool screens are black or show the camera image: controls use the selected hue at
+            // a readable level (still never cooler than the selected light).
+            return SafePalette(reference: selectedColor.scaledLight(0.85), readableMenus: false, hue: selectedColor)
+        }
         let reference: RGB
         if isOn && displayActive {
             reference = output.color
@@ -141,6 +184,13 @@ public final class LightController: ObservableObject {
     }
 
     private func apply(_ event: GestureEvent) {
+        if tools.mode != .screenLight {
+            // Same engine, tool semantics (D-16): vertical = torch, horizontal = zoom (inspection
+            // only), double tap = torch, single tap = indicators/focus, long press = menu.
+            if event == .longPress { openMenu() }
+            tools.handle(event, tapPoint: engine.lastTapPoint, meterHold: settings.meterHoldSeconds)
+            return
+        }
         let now = clock.uptime
         switch event {
         case .touchBegan:
@@ -258,6 +308,7 @@ public final class LightController: ObservableObject {
 
     /// Applies a light from a favorite, shortcut or intent: clamps to current limits, turns on.
     public func apply(level newLevel: LightLevel) {
+        if tools.mode != .screenLight { tools.returnToScreenLight() }
         if !isOn { isOn = true }
         setLevel(newLevel, userInitiated: true)
         scheduleSave()
@@ -278,6 +329,33 @@ public final class LightController: ObservableObject {
 
     public func closeMenu() {
         isMenuOpen = false
+        refreshWake()
+    }
+
+    // MARK: - Mode transitions (deliberate user actions; D-16)
+
+    public func enterTorch() { enterTool { $0.enterTorch() } }
+    public func enterInspection() { enterTool { $0.enterInspection() } }
+
+    private func enterTool(_ enter: (ToolController) -> Void) {
+        process(engine.cancel())
+        isMenuOpen = false
+        metersVisible = false
+        meterHideAt = nil
+        lockHintVisible = false
+        if isLocked {                       // lock belongs to the screen light
+            isLocked = false
+            engine.longPressDuration = engine.tuning.longPressDuration
+        }
+        enter(tools)
+        refreshWake()
+    }
+
+    /// Back to the primary light; turns the torch off and releases the camera (A06).
+    public func returnToScreenLight() {
+        process(engine.cancel())
+        isMenuOpen = false
+        tools.returnToScreenLight()
         refreshWake()
     }
 
@@ -439,6 +517,7 @@ public final class LightController: ObservableObject {
     /// first so an expired timer never relights, then acquire brightness, then render.
     public func sceneWillEnterForeground() {
         scenePhase = .inactive
+        tools.sceneWillEnterForeground()
         evaluateTimer()
         session.acquire(target: output.hardwareBrightness)
         displayActive = true
@@ -465,6 +544,7 @@ public final class LightController: ObservableObject {
     public func sceneWillResignActive() {
         scenePhase = .inactive
         process(engine.cancel())
+        tools.sceneWillResignActive()
         session.relinquish(allowBrightening: false)
         flushSave()
     }
@@ -476,6 +556,7 @@ public final class LightController: ObservableObject {
         metersVisible = false
         meterHideAt = nil
         isInteracting = false
+        tools.sceneDidEnterBackground()     // torch off, recording finalised, camera released
         session.relinquish(allowBrightening: true)
         updateIdleTimer()
         flushSave()
@@ -483,6 +564,7 @@ public final class LightController: ObservableObject {
     }
 
     public func appWillTerminate() {
+        tools.appWillTerminate()
         session.relinquish(allowBrightening: true)
         driver.setIdleTimerDisabled(false)
         idleTimerDisabled = false
@@ -507,7 +589,13 @@ public final class LightController: ObservableObject {
     }
 
     private func updateIdleTimer() {
-        let desired = settings.keepAwake && isOn && displayActive && scenePhase != .background
+        let lit: Bool
+        switch tools.mode {
+        case .screenLight: lit = isOn
+        case .torch: lit = tools.torchOn
+        case .inspection: lit = true
+        }
+        let desired = settings.keepAwake && lit && displayActive && scenePhase != .background
         guard desired != idleTimerDisabled else { return }
         idleTimerDisabled = desired
         driver.setIdleTimerDisabled(desired)
@@ -544,13 +632,14 @@ public final class LightController: ObservableObject {
         }
         if let t = saveAt, now >= t { flushSave() }
         session.tick()
+        tools.tick()
         evaluateTimer()
         refreshWake()
     }
 
     /// Earliest uptime at which `tick()` has work to do.
     public var nextDeadline: Double? {
-        var candidates = [engine.nextDeadline, meterHideAt, lockHintHideAt, saveAt, session.reassertDue].compactMap { $0 }
+        var candidates = [engine.nextDeadline, meterHideAt, lockHintHideAt, saveAt, session.reassertDue, tools.nextDeadline].compactMap { $0 }
         if recovery != nil { candidates.append(clock.uptime + LightController.fadeTickInterval) }
         if let timer, scenePhase != .background {
             let nowC = clock.continuous, nowU = clock.uptime
@@ -577,6 +666,7 @@ public final class LightController: ObservableObject {
         s.settings = settings
         s.favorites = favorites
         s.hasSeededFavorites = true
+        s.tools = tools.prefs
         return s
     }
 
@@ -592,5 +682,21 @@ public final class LightController: ObservableObject {
     public func flushSave() {
         guard saveAt != nil else { return }
         persistNow()
+    }
+}
+
+extension LightController: ToolHost {
+    public func toolStateChanged() {
+        pushOutput(userInitiated: true)
+        refreshWake()
+    }
+
+    public func toolPreferencesChanged() {
+        scheduleSave()
+        refreshWake()
+    }
+
+    public func toolDeadlinesChanged() {
+        refreshWake()
     }
 }

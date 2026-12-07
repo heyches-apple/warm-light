@@ -48,12 +48,21 @@ struct Harness {
     let store: InMemoryStateStore
     let scheduler = FakeScheduler()
     let haptics = FakeHaptics()
+    let camera: FakeCameraDriver
+    let media = FakeMediaDriver()
+    let recognizer = FakeRecognizer()
     let controller: LightController
 
-    init(state: PersistedState? = nil, systemBrightness: Double = 0.5, activate: Bool = true) {
+    var tools: ToolController { controller.tools }
+
+    init(state: PersistedState? = nil, systemBrightness: Double = 0.5, activate: Bool = true,
+         camera: FakeCameraDriver = FakeCameraDriver(), pendingMedia: [(UUID, MediaKind)] = []) {
         driver = FakeDisplayDriver(brightness: systemBrightness)
         store = InMemoryStateStore(state: state)
-        controller = LightController(store: store, driver: driver, haptics: haptics, clock: clock, scheduler: scheduler)
+        self.camera = camera
+        media.pending = pendingMedia
+        controller = LightController(store: store, driver: driver, haptics: haptics, clock: clock, scheduler: scheduler,
+                                     camera: camera, media: media, recognizer: recognizer)
         if activate {
             controller.sceneWillEnterForeground()
             controller.sceneDidBecomeActive()

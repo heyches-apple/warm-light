@@ -65,6 +65,8 @@ public struct GestureEngine: Sendable {
     private var velocity = VelocityTracker()
     private var lastTap: (time: Double, point: Point)?
     private var secondTapCandidate = false
+    /// Where the most recent tap was released (view points). Used for tap-to-focus.
+    public private(set) var lastTapPoint: Point?
 
     public init(tuning: GestureTuning = .standard) {
         self.tuning = tuning
@@ -155,6 +157,7 @@ public struct GestureEngine: Sendable {
         var events = tick(time: time)
         switch phase {
         case .pressing:
+            lastTapPoint = p
             if secondTapCandidate {
                 events.append(.tap(count: 2))
                 lastTap = nil
