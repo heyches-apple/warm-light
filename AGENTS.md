@@ -4,9 +4,11 @@ Orientation for coding agents. This file holds rules and pointers, not changing 
 Current status and next actions: `docs/STATE.md` (CURRENT/NEXT block).
 
 ## What this is
-Gesture-first iOS screen light (working name "Screen Light"). Free forever: no ads, tiers,
-trials, accounts, tracking, payments or required network. Approved product spec:
-`docs/spec/` (input package, owner-approved 2026-12-06; read `docs/spec/PRODUCT.md` first).
+Gesture-first iOS screen light (working name "Screen Light"; repository "warm-light") with
+secondary tools — rear torch and illuminated camera inspection (photo, video, freeze, on-device
+OCR and code reading). Free forever: no ads, tiers, trials, accounts, tracking, payments or
+required network. iOS 16.0 minimum (iPhone 8). Approved product spec: `docs/spec/` (read
+`PRODUCT.md`, then `EXPANSION.md`). Every launch is Screen Light; tools only via the hidden menu.
 
 ## Read first
 1. `docs/STATE.md` — where work stands, what is next.
@@ -28,9 +30,10 @@ trials, accounts, tracking, payments or required network. Approved product spec:
 | Purpose | Command |
 |---|---|
 | Core tests (fast, any Mac with Swift 6) | `scripts/verify.sh` (= `quick`) or `swift test --package-path Packages/ScreenLightCore` |
-| Full engineering verification | `scripts/verify.sh full` |
-| App type-check without Xcode | `scripts/typecheck-app.sh` (Catalyst SDK slice; not an iOS build) |
-| iOS build + UI tests (needs Xcode 16+) | `xcodebuild -project ScreenLight.xcodeproj -scheme ScreenLight -destination 'platform=iOS Simulator,name=iPhone 16' test` |
+| Full engineering verification | `scripts/verify.sh full` (core tests, project lint, iOS 16 gate, and with Xcode: simulator build + UI tests + binary `minos`) |
+| iOS 16 API gate without Xcode | `scripts/typecheck-app.sh` (app + widget vs `ios16.0-macabi`; not an iOS build) |
+| Project structure lint | `python3 -I scripts/lint-project.py` (run after any `project.pbxproj` edit) |
+| iOS build + UI tests (Xcode 26+; debug iOS 16 devices with Xcode 26.x, not 27) | `xcodebuild -project ScreenLight.xcodeproj -scheme ScreenLight -destination 'platform=iOS Simulator,name=iPhone 16' test` |
 | Regenerate placeholder icon | `python3 -I scripts/make_icon.py App/ScreenLight/Assets.xcassets/AppIcon.appiconset/AppIcon.png` |
 
 ## Where to change what
@@ -38,14 +41,24 @@ trials, accounts, tracking, payments or required network. Approved product spec:
 - Colour path → `Domain/Spectrum.swift`. Brightness curve/crossover → `Domain/BrightnessMapping.swift`.
 - Interface colours → `Domain/SafePalette.swift`; views must draw only with `SafePalette`
   (no system Toggle/Slider/alert visuals, no literal colours except black scrims).
-- Behaviour/state → `Controller/LightController.swift` (the only state owner).
-- Native effects → `App/ScreenLight/Platform/`. Views → `App/ScreenLight/Views/`.
+- Screen-light behaviour/state, mode routing, lifecycle → `Controller/LightController.swift` (the coordinator).
+- Torch / inspection / capture / recognition state → `Tools/ToolController.swift` (sole owner);
+  thermal and zoom rules → `Tools/ToolModels.swift` (`TorchPolicy`, `ZoomMapping`); recognition
+  presentation, UPC/EAN, link safety → `Tools/RecognitionModels.swift`.
+- Camera, torch, session (the only AVFoundation owner) → `App/ScreenLight/Platform/CaptureService.swift`;
+  Photos and pending media → `Platform/MediaStore.swift`; Vision → `Platform/Recognizer.swift`.
+- Native effects → `App/ScreenLight/Platform/`. Views → `App/ScreenLight/Views/` (tools in `Views/Tools/`).
+- Widgets / controls → `App/ScreenLightWidgets/` (open `screenlight://light` only; URL routing in `App/IntentRouter.swift`).
+- Permission purpose strings → `Config/ScreenLight-Info.plist`; privacy reasons → `App/ScreenLight/PrivacyInfo.xcprivacy`.
 - External links / About copy → `App/ScreenLight/Content/AppInfo.swift` (links stay nil until owner-verified).
-- New app source files need no project edit (Xcode synchronized folders).
+- New app source files need no project edit (Xcode synchronized folders). New targets do; run the project lint after.
+- Never activate the torch, camera, microphone or Photos from launch, foreground return,
+  interruption end or a URL; only from a deliberate in-app action (D-16).
 
 ## Testing conventions
 - Logic lives in the core package so it is testable with `swift test`; inject `FakeClock`,
   `FakeDisplayDriver`, `InMemoryStateStore`, `FakeScheduler` (`Tests/.../Support/`).
 - Gesture tests use synthetic traces (`Support/Traces.swift`); no sleeps, no real time.
-- Test suites name the acceptance IDs (G01…) they cover.
+- Test suites name the acceptance IDs (G01…, A/B/T/I/P/V/R/S…) they cover. Tool tests record
+  driver commands and inject results as `CameraEvent`s (`Support/ToolFakes.swift`).
 - Simulator/source evidence never counts as physical-device acceptance (`docs/ACCEPTANCE.md`).

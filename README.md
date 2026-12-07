@@ -8,7 +8,11 @@ A gesture-first screen light for iPhone and iPad: open → swipe → done. The s
 - **Tap** shows transient meters, **double tap** turns the light off/on, **press and hold** opens
   the menu (lock, favorites, sleep timer with fade, settings, About).
 - Every app-drawn surface is tinted from the current light and never brighter or cooler than it.
-- Free, offline, no accounts, ads, tracking or payments.
+- From the menu, optional tools: **Rear torch** (swipe for brightness, double tap on/off) and
+  **Inspect with camera** (torch-lit viewfinder with zoom, focus, exposure, freeze frame, photos,
+  video, and on-device text and QR / barcode reading). Every launch is the screen light.
+- Free, offline, no accounts, ads, tracking or payments. Camera, microphone and Photos are asked
+  for only when you use the feature that needs them.
 
 Working name; final name, bundle ID and storefront decisions are pending (see `docs/STATE.md`).
 
@@ -27,7 +31,7 @@ Working name; final name, bundle ID and storefront decisions are pending (see `d
 ## Test
 ```sh
 scripts/verify.sh        # core logic tests (swift test) — runs without Xcode
-scripts/verify.sh full   # + plist/project lint + xcodebuild tests (or app type-check if Xcode is absent)
+scripts/verify.sh full   # + project lint + iOS 16 availability gate + (with Xcode) simulator tests and binary minos
 ```
 Physical light output, gesture feel and lifecycle behaviour must be accepted on real devices:
 see `docs/ACCEPTANCE.md` for the matrix and the device checklist.
@@ -36,10 +40,11 @@ see `docs/ACCEPTANCE.md` for the matrix and the device checklist.
 | Path | Contents |
 |---|---|
 | `Packages/ScreenLightCore/` | Platform-independent logic + tests (domain, gestures, controller, persistence) |
-| `App/ScreenLight/` | iOS app: SwiftUI views, UIKit platform adapters, App Intents, assets |
+| `App/ScreenLight/` | iOS app: SwiftUI views, UIKit/AVFoundation/Vision/Photos adapters, App Intents, assets |
+| `App/ScreenLightWidgets/` | Widget extension: Lock Screen widget, iOS 18 Control Center control |
 | `App/ScreenLightUITests/` | XCUITest suite (menu, favorites, settings, timer, About) |
 | `Config/` | Info.plist and signing xcconfig |
-| `docs/` | Architecture, decisions, acceptance evidence, state, approved spec (`docs/spec/`) |
+| `docs/` | Architecture, decisions, acceptance evidence, state, approved spec (`docs/spec/`, incl. `EXPANSION.md`) |
 | `scripts/` | Verification and asset scripts |
 
 Agents: start with `AGENTS.md`.

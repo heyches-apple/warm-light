@@ -23,3 +23,8 @@ Fully free forever in intended model; all functionality and improvements availab
 
 ## Sequencing
 Core: all gesture, meter, safety, persistence, lock, favorites, timer, settings, About, lifecycle and accessibility behavior above. Enhancements after core: Control Center, Lock Screen widgets, Siri/App Intents, Action Button via Shortcuts, Home Screen quick actions; verify OS support and whether launching app is required. iPad/landscape layout validation. Optional only if justified: custom endpoints beyond core spectrum, photography calibration, rear torch, Mac version. Exclude strobe, SOS, disco, music, weather, clocks, cloud accounts and elaborate themes. No artificial premium restrictions.
+
+## Approved expansion (2026-12-07)
+Rear torch, illuminated inspection, continuous-light photo and video, freeze frame, on-device text
+and code recognition, and an iOS 16 / iPhone 8 minimum: see `EXPANSION.md`. It supersedes the
+"optional only if justified: … rear torch" line above and the iPhone 14 baseline in `IMPLEMENT.md`.
