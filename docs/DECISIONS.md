@@ -140,7 +140,9 @@ only through deliberate calls; background, interruption and termination release 
 nothing reactivates on return (inspection offers Resume). Tap-to-focus waits out the double-tap
 window so a double tap only toggles the torch. Freeze is disabled while recording (one capture at a
 time keeps the movie safe). Entering a tool clears the screen-light lock (lock is a screen-light
-concept). *Why:* reuses the tested engine, brightness session and deadline system; the state
+concept). A camera interruption (call, another app, Split View, system pressure) stops the session
+because AVFoundation would otherwise resume it by itself; the view then offers Resume. The sleep
+timer's expiry also turns the torch off. *Why:* reuses the tested engine, brightness session and deadline system; the state
 machine is testable with fakes (69 tests). *Rejected:* separate controllers per tool (duplicate
 gesture/brightness ownership); persisting the mode (violates A07). *Revisit:* if a tool needs a
 second gesture vocabulary.
@@ -185,7 +187,14 @@ is never changed by capture (whether hardware holds it is device check P03). Rec
 start below 300 MB free and AVFoundation stops at 100 MB; interrupted-but-usable movies
 (`AVErrorRecordingSuccessfullyFinishedKey`) are saved and explained. Presets per quality
 (720p/1080p/4K, offered only if supported; default 1080p); quality and sound cannot change while
-recording. *Revisit:* if P03 shows the torch dropping during stills on some device.
+recording. With sound enabled the microphone input stays attached while the camera runs (the
+orange indicator shows during preview; attaching it at record start would glitch the recording).
+Swift 6: every SDK callback that the system invokes on its own queue (permission requests, Photos)
+is written `{ @Sendable … }` — otherwise it is inferred `@MainActor` and traps at run time;
+`verify.sh full` greps for this. Running/stopped events are reported from the capture queue with
+the session's current state; photo dimensions are chosen after the preset is committed; each
+photo capture reports exactly once (processed photo or end-of-capture error). *Revisit:* if P03
+shows the torch dropping during stills on some device.
 
 **D-21 Media handling.** Not a library. Photos to save and movies are files in Application
 Support/ScreenLight/PendingMedia until Photos (add-only) accepts them, then deleted; freeze stills

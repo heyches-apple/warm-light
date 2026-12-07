@@ -29,6 +29,7 @@ final class PreviewView: UIView {
     // swiftlint:disable:next force_cast
     var previewLayer: AVCaptureVideoPreviewLayer { layer as! AVCaptureVideoPreviewLayer }
     var onOrientation: ((UIInterfaceOrientation) -> Void)?
+    private var geometryObservation: NSKeyValueObservation?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -41,6 +42,20 @@ final class PreviewView: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        updateRotation()
+    }
+
+    /// A direct 180° landscape turn keeps the bounds, so layout alone may not run: also follow
+    /// the scene's effective geometry (iOS 16, key-value observable).
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        geometryObservation = window?.windowScene?.observe(\.effectiveGeometry, options: [.new]) { @Sendable [weak self] _, _ in
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.updateRotation() } }
+        }
+        updateRotation()
+    }
+
+    private func updateRotation() {
         let o = window?.windowScene?.interfaceOrientation ?? .portrait
         if let c = previewLayer.connection { CaptureRotation(o).apply(to: c) }
         onOrientation?(o)

@@ -568,8 +568,16 @@ public final class ToolController: ObservableObject {
             }
         case let .sessionInterrupted(reason):
             interruption = reason
-            // An interruption never leads to the torch relighting by itself (S03).
+            // An interruption never leads to the torch relighting or the camera restarting by
+            // itself (S03): AVFoundation would resume the session when it ends, so stop it and let
+            // the view offer Resume. (Background is released by sceneDidEnterBackground.)
             if torchOn { setTorchOn(false) }
+            if reason != .background, sessionRequested {
+                camera.stopSession()
+                sessionRequested = false
+                sessionRunning = false
+                host?.toolStateChanged()
+            }
             if reason == .systemPressure { show("The camera paused because the device is under heavy load or hot.") }
         case .sessionInterruptionEnded:
             interruption = nil

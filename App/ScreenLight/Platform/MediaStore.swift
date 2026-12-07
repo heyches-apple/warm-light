@@ -10,6 +10,8 @@ import UIKit
 @MainActor
 final class MediaStore: MediaDriver {
     private var memory: [UUID: Data] = [:]
+    /// Freeze/recognition stills (shown while frozen; dropped by `discard` on return to live).
+    private var transient: Set<UUID> = []
     private var imageCache: [UUID: UIImage] = [:]
     private let fm = FileManager.default
 
@@ -25,6 +27,7 @@ final class MediaStore: MediaDriver {
 
     func storeStill(id: UUID, data: Data, purpose: StillPurpose) {
         memory[id] = data
+        if purpose == .freeze { transient.insert(id) }
         if purpose == .save { try? writePhoto(id: id, data: data) }   // failure: still in memory, save retries
     }
 
@@ -73,20 +76,22 @@ final class MediaStore: MediaDriver {
         }
         guard fm.fileExists(atPath: url.path) else { completion(.failed("The file is no longer available.")); return }
         // Add-only access: the app never reads the photo library (ACCEPTANCE P06, S08).
-        PHPhotoLibrary.requestAuthorization(for: .addOnly) { status in
+        // @Sendable: Photos calls these on its own queues (see CaptureService.requestCameraAccess).
+        PHPhotoLibrary.requestAuthorization(for: .addOnly) { @Sendable status in
             guard status == .authorized || status == .limited else {
                 DispatchQueue.main.async { MainActor.assumeIsolated { completion(.denied) } }
                 return
             }
-            PHPhotoLibrary.shared().performChanges({
+            PHPhotoLibrary.shared().performChanges({ @Sendable in
                 let request = PHAssetCreationRequest.forAsset()
                 request.addResource(with: kind == .photo ? .photo : .video, fileURL: url, options: nil)
-            }, completionHandler: { ok, error in
+            }, completionHandler: { @Sendable ok, error in
                 let message = error?.localizedDescription
                 DispatchQueue.main.async {
                     MainActor.assumeIsolated { [weak self] in
                         if ok {
                             try? self?.fm.removeItem(at: url)
+                            self?.releaseMemory(afterSaving: id)
                             completion(.saved)
                         } else {
                             completion(.failed(message.map { "Couldn't save to Photos: \($0)" } ?? "Couldn't save to Photos."))
@@ -97,7 +102,16 @@ final class MediaStore: MediaDriver {
         }
     }
 
+    /// Saved photos no longer need their bytes in memory; a frozen frame that was saved keeps
+    /// its image until the user returns to live (then `discard` releases it).
+    private func releaseMemory(afterSaving id: UUID) {
+        guard !transient.contains(id) else { return }
+        memory[id] = nil
+        imageCache[id] = nil
+    }
+
     func discard(id: UUID) {
+        transient.remove(id)
         memory[id] = nil
         imageCache[id] = nil
         try? fm.removeItem(at: Self.photoURL(for: id))

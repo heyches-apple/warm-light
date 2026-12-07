@@ -27,6 +27,13 @@ xmllint --noout ScreenLight.xcodeproj/xcshareddata/xcschemes/ScreenLight.xcschem
 python3 -I scripts/lint-project.py >/dev/null || { python3 -I scripts/lint-project.py; exit 1; }
 pass "plists, asset catalog JSON, pbxproj and scheme parse; project object graph consistent"
 
+step "Swift 6 isolation trap guard (completion handlers called off the main queue)"
+# Closures written in @MainActor code and passed to these non-@Sendable SDK callbacks are inferred
+# @MainActor and trap at run time when the system calls them on its own queue (review 2026-12-07).
+BAD="$(grep -rn --include='*.swift' -E 'requestAccess\(for:|requestAuthorization\(for:|performChanges\(|completionHandler: \{' App | grep -v '@Sendable' || true)"
+[[ -z "$BAD" ]] || { echo "$BAD"; echo "  FAIL these callbacks must be written { @Sendable ... }"; exit 1; }
+pass "permission / Photos callbacks are @Sendable"
+
 step "deployment-target consistency (iOS 16 baseline, DECISIONS D-01)"
 MIN_IOS="16.0"
 grep -q '\.iOS(\.v16)' Packages/ScreenLightCore/Package.swift || { echo "  FAIL Package.swift is not .iOS(.v16)"; exit 1; }

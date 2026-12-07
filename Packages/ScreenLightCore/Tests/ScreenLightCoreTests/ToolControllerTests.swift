@@ -144,9 +144,12 @@ struct ToolModeTests {
         h.runningInspection()
         h.tools.handle(.sessionInterrupted(.inUseByAnotherApp))
         #expect(!h.tools.torchOn && h.camera.lastTorch == .some(nil))
-        let n = h.camera.torchRequests.count
+        #expect(h.camera.sessionStops == 1 && !h.tools.sessionRequested)    // no silent auto-resume
+        let n = h.camera.torchRequests.count, starts = h.camera.sessionStarts.count
         h.tools.handle(.sessionInterruptionEnded)
-        #expect(h.camera.torchRequests.count == n)
+        #expect(h.camera.torchRequests.count == n && h.camera.sessionStarts.count == starts)
+        h.tools.resumeSession()                                             // explicit
+        #expect(h.camera.sessionStarts.count == starts + 1)
     }
 
     @Test func torchModeBackgroundTurnsTorchOff() {

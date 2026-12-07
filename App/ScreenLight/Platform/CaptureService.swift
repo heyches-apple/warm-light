@@ -75,13 +75,14 @@ final class CaptureService: CameraDriver {
     var microphoneAuthorization: Authorization { Self.map(AVCaptureDevice.authorizationStatus(for: .audio)) }
 
     func requestCameraAccess(_ completion: @escaping @MainActor (Bool) -> Void) {
-        AVCaptureDevice.requestAccess(for: .video) { granted in
+        // @Sendable: called on an arbitrary queue; without it Swift 6 infers @MainActor and traps.
+        AVCaptureDevice.requestAccess(for: .video) { @Sendable granted in
             DispatchQueue.main.async { MainActor.assumeIsolated { completion(granted) } }
         }
     }
 
     func requestMicrophoneAccess(_ completion: @escaping @MainActor (Bool) -> Void) {
-        AVCaptureDevice.requestAccess(for: .audio) { granted in
+        AVCaptureDevice.requestAccess(for: .audio) { @Sendable granted in
             DispatchQueue.main.async { MainActor.assumeIsolated { completion(granted) } }
         }
     }
@@ -161,7 +162,7 @@ final class CaptureWorker: NSObject, @unchecked Sendable, AVCaptureFileOutputRec
     private var recordingID: UUID?
     private var stopSessionAfterRecording = false
     private var observers: [NSObjectProtocol] = []
-    private var torchObservation: NSKeyValueObservation?
+    private var torchObservations: [NSKeyValueObservation] = []
     private var restartedAfterReset = false
 
     /// Refuse to start recording below this free space; AVFoundation stops at `minFreeDiskSpaceLimit`.
@@ -179,12 +180,15 @@ final class CaptureWorker: NSObject, @unchecked Sendable, AVCaptureFileOutputRec
         observers.append(nc.addObserver(forName: AVCaptureSession.interruptionEndedNotification, object: session, queue: nil) { [weak self] _ in
             self?.emit?(.sessionInterruptionEnded)
         })
+        // Both running notifications are reported from the queue with the *current* state, so a
+        // late start notification can never contradict a stop that already happened.
         observers.append(nc.addObserver(forName: AVCaptureSession.didStartRunningNotification, object: session, queue: nil) { [weak self] _ in
             guard let self else { return }
-            self.queue.async { [self] in emit?(.sessionRunning(true)); applyTorch() }
+            self.queue.async { [self] in emit?(.sessionRunning(session.isRunning)); applyTorch() }
         })
         observers.append(nc.addObserver(forName: AVCaptureSession.didStopRunningNotification, object: session, queue: nil) { [weak self] _ in
-            self?.emit?(.sessionRunning(false))
+            guard let self else { return }
+            self.queue.async { [self] in emit?(.sessionRunning(session.isRunning)) }
         })
         observers.append(nc.addObserver(forName: AVCaptureSession.runtimeErrorNotification, object: session, queue: nil) { [weak self] note in
             let error = note.userInfo?[AVCaptureSessionErrorKey] as? NSError
@@ -192,9 +196,16 @@ final class CaptureWorker: NSObject, @unchecked Sendable, AVCaptureFileOutputRec
             self.queue.async { [self] in handleRuntimeError(error) }
         })
         // The OS makes the torch unavailable when the device is too hot; report it.
-        torchObservation = device?.observe(\.isTorchAvailable, options: [.new]) { [weak self] _, _ in
-            guard let self else { return }
-            self.queue.async { [self] in reportTorch() }
+        if let device {
+            let report: @Sendable () -> Void = { [weak self] in
+                guard let self else { return }
+                self.queue.async { [self] in reportTorch() }
+            }
+            torchObservations = [
+                device.observe(\.isTorchAvailable, options: [.new]) { _, _ in report() },
+                device.observe(\.isTorchActive, options: [.new]) { _, _ in report() },
+                device.observe(\.torchLevel, options: [.new]) { _, _ in report() }
+            ]
         }
     }
 
@@ -218,7 +229,8 @@ final class CaptureWorker: NSObject, @unchecked Sendable, AVCaptureFileOutputRec
         queue.async { [self] in
             wantRunning = true
             restartedAfterReset = false
-            guard configure(quality: quality, audio: audio) else { return }
+            stopSessionAfterRecording = false        // a stop requested earlier is superseded
+            guard configure(quality: quality, audio: audio, resetDefaults: true) else { return }
             if !session.isRunning { session.startRunning() }
             if !session.isRunning, wantRunning { emit?(.sessionRunning(false)) }
         }
@@ -245,14 +257,28 @@ final class CaptureWorker: NSObject, @unchecked Sendable, AVCaptureFileOutputRec
     func reconfigure(quality: VideoQuality, audio: Bool) {
         queue.async { [self] in
             guard wantRunning, !movieOutput.isRecording else { return }
-            _ = configure(quality: quality, audio: audio)
+            _ = configure(quality: quality, audio: audio, resetDefaults: false)   // keep zoom/focus/exposure
             applyTorch()
         }
     }
 
     /// Idempotent configuration. Returns false (and reports) if the camera cannot be used.
-    private func configure(quality: VideoQuality, audio: Bool) -> Bool {
+    private func configure(quality: VideoQuality, audio: Bool, resetDefaults: Bool) -> Bool {
         guard let device else { emit?(.sessionFailed("No rear camera is available.")); return false }
+        guard configureGraph(device: device, quality: quality, audio: audio) else { return false }
+        // After commit, `activeFormat` reflects the new preset: only now pick photo dimensions it
+        // supports (setting them from the outgoing format can raise an exception).
+        session.beginConfiguration()
+        let dims = device.activeFormat.supportedMaxPhotoDimensions
+        if let best = dims.max(by: { Int($0.width) * Int($0.height) < Int($1.width) * Int($1.height) }) {
+            photoOutput.maxPhotoDimensions = best
+        }
+        session.commitConfiguration()
+        if resetDefaults { resetDeviceDefaults(device) }
+        return true
+    }
+
+    private func configureGraph(device: AVCaptureDevice, quality: VideoQuality, audio: Bool) -> Bool {
         session.beginConfiguration()
         defer { session.commitConfiguration() }
         if videoInput == nil {
@@ -280,11 +306,6 @@ final class CaptureWorker: NSObject, @unchecked Sendable, AVCaptureFileOutputRec
         if !session.outputs.contains(movieOutput), session.canAddOutput(movieOutput) {
             session.addOutput(movieOutput)
         }
-        // Full-resolution stills for recognition, even with a video preset (iOS 16 API).
-        let dims = device.activeFormat.supportedMaxPhotoDimensions
-        if let best = dims.max(by: { Int($0.width) * Int($0.height) < Int($1.width) * Int($1.height) }) {
-            photoOutput.maxPhotoDimensions = best
-        }
         // Sound only when the user enabled it and the microphone is authorised (V04).
         if audio, audioInput == nil, AVCaptureDevice.authorizationStatus(for: .audio) == .authorized,
            let mic = AVCaptureDevice.default(for: .audio), let input = try? AVCaptureDeviceInput(device: mic),
@@ -295,7 +316,6 @@ final class CaptureWorker: NSObject, @unchecked Sendable, AVCaptureFileOutputRec
             session.removeInput(input)
             audioInput = nil
         }
-        resetDeviceDefaults(device)
         return true
     }
 
@@ -430,7 +450,7 @@ final class CaptureWorker: NSObject, @unchecked Sendable, AVCaptureFileOutputRec
             // Continuous light only: never the photographic flash (ACCEPTANCE P02). The torch
             // stays as requested; whether hardware holds it during capture is a device check (P03).
             if photoOutput.supportedFlashModes.contains(.off) { settings.flashMode = .off }
-            settings.maxPhotoDimensions = photoOutput.maxPhotoDimensions
+            settings.maxPhotoDimensions = photoOutput.maxPhotoDimensions   // always ≤ the output's limit
             let wanted: AVCapturePhotoOutput.QualityPrioritization = purpose == .save ? .balanced : .speed
             settings.photoQualityPrioritization = wanted.rawValue <= photoOutput.maxPhotoQualityPrioritization.rawValue ? wanted : .speed
             if let c = photoOutput.connection(with: .video) { rotation.apply(to: c) }
@@ -500,7 +520,7 @@ final class CaptureWorker: NSObject, @unchecked Sendable, AVCaptureFileOutputRec
             recordingID = nil
             if stopSessionAfterRecording {
                 stopSessionAfterRecording = false
-                stopRunningNow()
+                if !wantRunning { stopRunningNow() }   // a newer start() keeps the session running
             }
         }
     }
@@ -522,14 +542,31 @@ final class CaptureWorker: NSObject, @unchecked Sendable, AVCaptureFileOutputRec
     }
 }
 
-/// One per capture; keeps itself alive through `CaptureWorker.photoDelegates`.
+/// One per capture; keeps itself alive through `CaptureWorker.photoDelegates`. Reports exactly
+/// once: the processed photo, or — if processing never delivered — the end-of-capture error.
 final class PhotoDelegate: NSObject, AVCapturePhotoCaptureDelegate, @unchecked Sendable {
     private let done: @Sendable (Data?, String?) -> Void
+    private let lock = NSLock()
+    private var reported = false
 
     init(done: @escaping @Sendable (Data?, String?) -> Void) { self.done = done }
 
+    private func report(_ data: Data?, _ error: String?) {
+        lock.lock()
+        let first = !reported
+        reported = true
+        lock.unlock()
+        if first { done(data, error) }
+    }
+
     func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: Error?) {
-        if let error { done(nil, error.localizedDescription); return }
-        done(photo.fileDataRepresentation(), nil)
+        if let error { report(nil, error.localizedDescription); return }
+        let data = photo.fileDataRepresentation()
+        report(data, data == nil ? "no image data" : nil)
+    }
+
+    func photoOutput(_ output: AVCapturePhotoOutput, didFinishCaptureFor resolvedSettings: AVCaptureResolvedPhotoSettings,
+                     error: Error?) {
+        report(nil, error?.localizedDescription ?? "the photo could not be processed")
     }
 }
