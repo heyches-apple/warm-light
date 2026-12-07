@@ -35,15 +35,28 @@ grep -q "arm64-apple-ios$MIN_IOS-macabi" scripts/typecheck-app.sh || { echo "  F
 if grep -rn --include='*.swift' -E '^import Observation|@Observable\b|@Bindable\b' Packages/ScreenLightCore/Sources App >/dev/null; then echo "  FAIL iOS 17 Observation API in sources"; exit 1; fi
 pass "app, package and type-check all target iOS $MIN_IOS; no Observation framework"
 
+# Always: the iOS 16 API-availability gate (fast; catches unguarded newer APIs even where Xcode
+# builds against a newer SDK without complaint).
+step "app + widget type-check against the iOS 16 Catalyst slice (availability gate, B03)"
+"$ROOT/scripts/typecheck-app.sh" >"$LOG_DIR/typecheck.log" 2>&1 || { grep -E "error" "$LOG_DIR/typecheck.log" | head -40; echo "  FAIL type-check (log: $LOG_DIR/typecheck.log)"; exit 1; }
+if grep -q "warning:" "$LOG_DIR/typecheck.log"; then grep "warning:" "$LOG_DIR/typecheck.log" | sort -u | head -20; echo "  FAIL type-check warnings (log: $LOG_DIR/typecheck.log)"; exit 1; fi
+pass "app + widget sources type-check, 0 warnings; NOT an iOS build"
+
 if command -v xcodebuild >/dev/null 2>&1 && xcodebuild -version >/dev/null 2>&1; then
   step "xcodebuild test (iOS Simulator)"
   DEST="${SL_DESTINATION:-platform=iOS Simulator,name=iPhone 16}"
-  xcodebuild -project ScreenLight.xcodeproj -scheme ScreenLight -destination "$DEST" test >"$LOG_DIR/xcodebuild.log" 2>&1 \
+  DD="$LOG_DIR/DerivedData"
+  xcodebuild -project ScreenLight.xcodeproj -scheme ScreenLight -destination "$DEST" -derivedDataPath "$DD" test >"$LOG_DIR/xcodebuild.log" 2>&1 \
     || { grep -E "error:|failed|FAILED" "$LOG_DIR/xcodebuild.log" | head -40; echo "  FAIL xcodebuild (log: $LOG_DIR/xcodebuild.log)"; exit 1; }
   pass "xcodebuild test on $DEST"
+  step "built binary deployment requirement (B01/B04)"
+  BIN="$(find "$DD/Build/Products" -path '*ScreenLight.app/ScreenLight' -type f | head -1)"
+  MINOS="$(otool -l "$BIN" | awk '/LC_BUILD_VERSION/{f=1} f&&/minos/{print $2; exit}')"
+  [[ "$MINOS" == "16.0" ]] || { echo "  FAIL app binary minos is '$MINOS', expected 16.0 ($BIN)"; exit 1; }
+  WBIN="$(find "$DD/Build/Products" -path '*ScreenLightWidgets.appex/ScreenLightWidgets' -type f | head -1)"
+  WMINOS="$(otool -l "$WBIN" | awk '/LC_BUILD_VERSION/{f=1} f&&/minos/{print $2; exit}')"
+  [[ "$WMINOS" == "16.0" ]] || { echo "  FAIL widget binary minos is '$WMINOS', expected 16.0"; exit 1; }
+  pass "ScreenLight and ScreenLightWidgets binaries declare minos 16.0"
 else
-  step "app type-check (Mac Catalyst SDK slice — Xcode not installed)"
-  "$ROOT/scripts/typecheck-app.sh" >"$LOG_DIR/typecheck.log" 2>&1 || { cat "$LOG_DIR/typecheck.log" | grep -E "error" | head -40; echo "  FAIL type-check (log: $LOG_DIR/typecheck.log)"; exit 1; }
-  pass "app + widget sources type-check against the iOS 16 Catalyst slice; NOT an iOS build"
-  echo "  NOT RUN xcodebuild iOS build/UI tests: Xcode unavailable"
+  echo "  NOT RUN xcodebuild iOS build/UI tests and binary minos check: Xcode unavailable"
 fi
