@@ -4,10 +4,21 @@ Engineering decisions taken while implementing the approved package (`docs/spec/
 direction itself is owner-approved and not re-decided here. Format: decision · why · revisit when.
 Code cites these IDs.
 
-**D-01 Platform and toolchain (2026-12-06).** Native Swift 6 / SwiftUI with UIKit where needed
-(touch, brightness, idle timer); iOS/iPadOS 17.0 minimum; no third-party dependencies.
-*Why:* iOS 17 gives Observation and modern SwiftUI while covering the iPhone 14 baseline and
-newer. *Revisit:* if a needed API requires a later OS or Xcode reports deprecations.
+**D-01 Platform and toolchain (2026-12-06; revised 2026-12-07).** Native Swift 6 / SwiftUI with
+UIKit where needed; **iOS/iPadOS 16.0 minimum** (owner direction 2026-12-07: iPhone 8 / A11 / LCD
+is the oldest supported iPhone); no third-party dependencies. State observation uses Combine
+`ObservableObject` + `@Published` (Observation is iOS 17+); views hold `@ObservedObject`. Newer
+APIs are wrapped in `#available` (e.g. `bounceOnlyWhenScrollable()` for iOS 16.4). Mechanical
+guard: `scripts/verify.sh full` fails if the package, project or type-check target drift from
+16.0 or the Observation framework returns, and the type-check compiles against the
+`ios16.0-macabi` slice, whose availability annotations reject unguarded iOS 17+ APIs.
+*Toolchain matrix (Apple "Xcode support" page, read 2026-12-07):* Xcode 26.0–26.6 deploy iOS 15+
+and **debug devices on iOS 15+**; Xcode 27.x deploy iOS 15+ but **debug only iOS 17+** devices.
+Xcode 26.0–26.3 run on macOS Sequoia 15.6+; 26.4+ need macOS Tahoe 26.2+. App Store uploads
+must use the iOS 26 SDK or later (since 2026-04-28) and target iOS 13+. So: build/ship with
+Xcode 26+; debug an iOS 16 iPhone 8 with Xcode 26.x (27.x can still build and install via
+TestFlight/ad hoc, not debug). *Revisit:* when an OS feature needs a newer floor, or Apple's
+matrix changes.
 
 **D-02 Repository structure.** Platform-independent logic in a local Swift package
 (`Packages/ScreenLightCore`, testable with `swift test` on any Mac); the app target is thin.

@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Settings (G21). Ranges are enforced by Settings.validated(); limits clamp the current light.
 struct SettingsPage: View {
-    let controller: LightController
+    @ObservedObject var controller: LightController
     let back: () -> Void
     @Environment(\.safePalette) private var palette
     @State private var confirmReset = false

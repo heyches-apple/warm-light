@@ -198,3 +198,15 @@ struct SpectrumPositionBar: View {
         .accessibilityHidden(true)
     }
 }
+
+extension View {
+    /// `scrollBounceBehavior(.basedOnSize)` where available (iOS 16.4+); plain bounce before.
+    @ViewBuilder
+    func bounceOnlyWhenScrollable() -> some View {
+        if #available(iOS 16.4, *) {
+            scrollBounceBehavior(.basedOnSize)
+        } else {
+            self
+        }
+    }
+}

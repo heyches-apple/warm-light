@@ -4,7 +4,7 @@ import SwiftUI
 /// The whole app surface: the light, the native touch layer, transient meters, the lock hint
 /// and the hidden menu. No persistent controls (PRODUCT "Core interaction").
 struct LightScreen: View {
-    let controller: LightController
+    @ObservedObject var controller: LightController
     let onWindowAvailable: (UIWindow) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -51,7 +51,7 @@ struct LightScreen: View {
 
 /// VoiceOver / Switch Control / Voice Control equivalents for every gesture (G22).
 struct LightAccessibility: ViewModifier {
-    let controller: LightController
+    @ObservedObject var controller: LightController
 
     func body(content: Content) -> some View {
         content

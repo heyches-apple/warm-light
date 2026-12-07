@@ -13,8 +13,9 @@ A gesture-first screen light for iPhone and iPad: open → swipe → done. The s
 Working name; final name, bundle ID and storefront decisions are pending (see `docs/STATE.md`).
 
 ## Requirements
-- iOS/iPadOS 17.0+ (baseline device: iPhone 14).
-- Xcode 16 or later to build the app (the project uses synchronized folders, objectVersion 77).
+- iOS/iPadOS 16.0+ (oldest supported iPhone: iPhone 8 on iOS 16).
+- Xcode 26 or later to build and ship (App Store requires the iOS 26 SDK). To *debug* an iOS 16
+  device use Xcode 26.x — Xcode 27 debugs only iOS 17+ devices (see `docs/DECISIONS.md` D-01).
 - Swift 6 toolchain for the core package tests (Xcode or Command Line Tools).
 
 ## Build and run

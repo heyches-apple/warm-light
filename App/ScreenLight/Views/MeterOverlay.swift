@@ -5,7 +5,7 @@ import SwiftUI
 /// = colour (matches the horizontal gesture). Drawn darker than the light on the light itself;
 /// the colour meter conveys the spectrum by position and labels, never by cooler pixels.
 struct MeterOverlay: View {
-    let controller: LightController
+    @ObservedObject var controller: LightController
     @Environment(\.safePalette) private var palette
 
     var body: some View {

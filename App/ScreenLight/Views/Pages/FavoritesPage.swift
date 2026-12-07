@@ -5,7 +5,7 @@ import SwiftUI
 /// position and intensity in the current safe palette. Saving needs no keyboard (auto-named);
 /// renaming is the only keyboard path (dark keyboard via the app's dark interface style).
 struct FavoritesPage: View {
-    let controller: LightController
+    @ObservedObject var controller: LightController
     let back: () -> Void
     @Environment(\.safePalette) private var palette
     @State private var editing = false
@@ -73,7 +73,7 @@ struct FavoriteSummary: View {
 }
 
 struct FavoriteEditRow: View {
-    let controller: LightController
+    @ObservedObject var controller: LightController
     let favorite: Favorite
     let index: Int
     let count: Int
@@ -90,7 +90,7 @@ struct FavoriteEditRow: View {
                 .focused($focused)
                 .submitLabel(.done)
                 .onSubmit { controller.renameFavorite(id: favorite.id, to: name) }
-                .onChange(of: focused) { _, isFocused in
+                .onChange(of: focused) { isFocused in
                     if !isFocused { controller.renameFavorite(id: favorite.id, to: name) }
                 }
                 .padding(10)
@@ -128,7 +128,7 @@ struct FavoriteEditRow: View {
         .onAppear { name = favorite.name }
         // Done / scrim can remove the row while the field is focused: never lose typed text.
         .onDisappear { if name != favorite.name { controller.renameFavorite(id: favorite.id, to: name) } }
-        .onChange(of: favorite.name) { _, new in if !focused { name = new } }
+        .onChange(of: favorite.name) { new in if !focused { name = new } }
     }
 
     private func iconButton(_ systemImage: String, label: String, disabled: Bool, action: @escaping () -> Void) -> some View {

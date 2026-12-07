@@ -6,7 +6,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SDK="$(xcrun --show-sdk-path --sdk macosx)"
 OUT="${TMPDIR:-/tmp}/screenlight-typecheck"; rm -rf "$OUT"; mkdir -p "$OUT"
-TARGET="arm64-apple-ios17.0-macabi"
+TARGET="arm64-apple-ios16.0-macabi"
 COMMON=(-sdk "$SDK" -target "$TARGET" -swift-version 6
   -Fsystem "$SDK/System/iOSSupport/System/Library/Frameworks"
   -I "$SDK/System/iOSSupport/usr/lib/swift" -L "$SDK/System/iOSSupport/usr/lib/swift")

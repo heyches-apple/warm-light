@@ -5,7 +5,7 @@
 App/ScreenLight (iOS target, SwiftUI + UIKit)          Packages/ScreenLightCore (pure Swift, swift test)
 ┌──────────────────────────────────────────┐           ┌──────────────────────────────────────────────┐
 │ Views/        LightScreen, MeterOverlay, │  reads    │ Controller/LightController  (@MainActor,      │
-│               MenuOverlay, Pages/*,      │◀──────────│   @Observable) — the ONLY state owner         │
+│               MenuOverlay, Pages/*,      │◀──────────│   ObservableObject) — the ONLY state owner         │
 │               Components/SafeControls    │           │                                              │
 │ Platform/     TouchSurface ──TouchInput──┼──────────▶│ Gesture/GestureEngine + GestureTuning         │
 │               UIKitDisplayDriver ◀───────┼───────────│ Display/BrightnessSession (sole brightness    │
@@ -17,7 +17,7 @@ App/ScreenLight (iOS target, SwiftUI + UIKit)          Packages/ScreenLightCore 
 │ Content/      AppInfo (About, links)     │           │ Persistence/ PersistedState, StateStore       │
 └──────────────────────────────────────────┘           └──────────────────────────────────────────────┘
 ```
-Dependencies point one way: app → core. The core imports only Foundation and Observation.
+Dependencies point one way: app → core. The core imports only Foundation and Combine (`ObservableObject`, iOS 16-compatible).
 
 ## Source-of-truth map (one writable owner per fact)
 | Fact | Owner | Derived/consumers |

@@ -26,6 +26,14 @@ for f in $(find App/ScreenLight/Assets.xcassets -name Contents.json); do python3
 xmllint --noout ScreenLight.xcodeproj/xcshareddata/xcschemes/ScreenLight.xcscheme 2>/dev/null || plutil -lint ScreenLight.xcodeproj/xcshareddata/xcschemes/ScreenLight.xcscheme >/dev/null
 pass "plists, asset catalog JSON, pbxproj and scheme parse"
 
+step "deployment-target consistency (iOS 16 baseline, DECISIONS D-01)"
+MIN_IOS="16.0"
+grep -q '\.iOS(\.v16)' Packages/ScreenLightCore/Package.swift || { echo "  FAIL Package.swift is not .iOS(.v16)"; exit 1; }
+if grep -E 'IPHONEOS_DEPLOYMENT_TARGET = ' ScreenLight.xcodeproj/project.pbxproj | grep -vq "= $MIN_IOS;"; then echo "  FAIL pbxproj has a deployment target other than $MIN_IOS"; exit 1; fi
+grep -q "arm64-apple-ios$MIN_IOS-macabi" scripts/typecheck-app.sh || { echo "  FAIL typecheck target is not ios$MIN_IOS"; exit 1; }
+if grep -rn --include='*.swift' -E '^import Observation|@Observable\b|@Bindable\b' Packages/ScreenLightCore/Sources App >/dev/null; then echo "  FAIL iOS 17 Observation API in sources"; exit 1; fi
+pass "app, package and type-check all target iOS $MIN_IOS; no Observation framework"
+
 if command -v xcodebuild >/dev/null 2>&1 && xcodebuild -version >/dev/null 2>&1; then
   step "xcodebuild test (iOS Simulator)"
   DEST="${SL_DESTINATION:-platform=iOS Simulator,name=iPhone 16}"

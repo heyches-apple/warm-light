@@ -1,5 +1,5 @@
 import Foundation
-import Observation
+import Combine
 
 /// The single authoritative app state and coordinator (DECISIONS D-03).
 ///
@@ -8,54 +8,53 @@ import Observation
 /// one BrightnessSession; views only read it. All time comes from the injected clock and all
 /// deferred work runs through `tick()` at `nextDeadline`, so behaviour is deterministic in tests.
 @MainActor
-@Observable
-public final class LightController {
+public final class LightController: ObservableObject {
     // MARK: Observable state (read by views)
 
     /// The user's selected light. Persisted. Never modified by fade or off.
-    public private(set) var level: LightLevel
-    public private(set) var isOn = true
-    public private(set) var isLocked = false
-    public private(set) var settings: Settings
-    public private(set) var favorites: [Favorite]
-    public private(set) var timer: SleepTimer?
-    public private(set) var metersVisible = false
-    public private(set) var isInteracting = false
+    @Published public private(set) var level: LightLevel
+    @Published public private(set) var isOn = true
+    @Published public private(set) var isLocked = false
+    @Published public private(set) var settings: Settings
+    @Published public private(set) var favorites: [Favorite]
+    @Published public private(set) var timer: SleepTimer?
+    @Published public private(set) var metersVisible = false
+    @Published public private(set) var isInteracting = false
     /// Transient dark-safe hint shown when touching while locked or after lock changes.
-    public private(set) var lockHintVisible = false
-    public private(set) var isMenuOpen = false
+    @Published public private(set) var lockHintVisible = false
+    @Published public private(set) var isMenuOpen = false
     /// False while backgrounded or before the display has been acquired: render black so the
     /// launch frame and the app-switcher snapshot can never flash (DECISIONS D-08).
-    public private(set) var displayActive = false
+    @Published public private(set) var displayActive = false
     /// Current timer fade multiplier (1 = no fade). Effective only; never persisted.
-    public private(set) var fadeFactor: Double = 1
-    public private(set) var lastLoadOutcome: LoadOutcome
+    @Published public private(set) var fadeFactor: Double = 1
+    @Published public private(set) var lastLoadOutcome: LoadOutcome
     /// Direction of the most recent colour movement (+1 cooler, -1 warmer) for the meter's
     /// "next threshold" indicator.
-    public private(set) var lastColorDirection = 1
+    @Published public private(set) var lastColorDirection = 1
 
     // MARK: Dependencies
 
-    @ObservationIgnored private let store: StateStore
-    @ObservationIgnored private let driver: DisplayDriver
-    @ObservationIgnored private let haptics: HapticsDriver?
-    @ObservationIgnored private let clock: MonotonicClock
-    @ObservationIgnored private let scheduler: WakeScheduler?
-    @ObservationIgnored public let calibration: BrightnessCalibration
-    @ObservationIgnored private let session: BrightnessSession
+    private let store: StateStore
+    private let driver: DisplayDriver
+    private let haptics: HapticsDriver?
+    private let clock: MonotonicClock
+    private let scheduler: WakeScheduler?
+    public let calibration: BrightnessCalibration
+    private let session: BrightnessSession
 
     // MARK: Private bookkeeping
 
-    @ObservationIgnored private var engine: GestureEngine
-    @ObservationIgnored private var meterHideAt: Double?
-    @ObservationIgnored private var lockHintHideAt: Double?
-    @ObservationIgnored private var saveAt: Double?
+    private var engine: GestureEngine
+    private var meterHideAt: Double?
+    private var lockHintHideAt: Double?
+    private var saveAt: Double?
     /// After cancelling a timer mid-fade, output ramps back up instead of jumping (no flash).
-    @ObservationIgnored private var recovery: (start: Double, from: Double)?
-    @ObservationIgnored private var idleTimerDisabled: Bool?
-    @ObservationIgnored private var lastHapticTime: Double = -.infinity
-    @ObservationIgnored private(set) var scenePhase: ScenePhase = .background
-    @ObservationIgnored public private(set) var lastSaveError: String?
+    private var recovery: (start: Double, from: Double)?
+    private var idleTimerDisabled: Bool?
+    private var lastHapticTime: Double = -.infinity
+    private(set) var scenePhase: ScenePhase = .background
+    public private(set) var lastSaveError: String?
 
     public enum ScenePhase: Equatable, Sendable { case active, inactive, background }
 

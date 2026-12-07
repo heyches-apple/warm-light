@@ -6,7 +6,7 @@ enum MenuPage: Hashable { case root, favorites, timer, settings, about }
 /// Hidden menu revealed by long press. A darkening scrim (tap to dismiss) plus a tinted panel;
 /// every page draws only with the SafePalette. No system sheets, alerts or navigation bars.
 struct MenuOverlay: View {
-    let controller: LightController
+    @ObservedObject var controller: LightController
     @Environment(\.safePalette) private var palette
     @State private var page: MenuPage = .root
 
@@ -40,7 +40,7 @@ struct MenuOverlay: View {
                         }
                         .padding(18)
                     }
-                    .scrollBounceBehavior(.basedOnSize)
+                    .bounceOnlyWhenScrollable()
                     .scrollIndicators(.hidden)   // system indicator is a neutral light bar
                 }
             }

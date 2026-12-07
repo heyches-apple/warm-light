@@ -4,7 +4,7 @@ import SwiftUI
 /// Sleep timer (G14). Duration and fade are Settings fields (single source of truth); the running
 /// timer lives in the controller and is never persisted.
 struct TimerPage: View {
-    let controller: LightController
+    @ObservedObject var controller: LightController
     let back: () -> Void
     @Environment(\.safePalette) private var palette
 
