@@ -3,26 +3,41 @@ import SwiftUI
 import UIKit
 
 /// Native touch bridge (DECISIONS D-07): raw UITouch samples with their monotonic timestamps go
-/// straight to the GestureEngine via the controller. No SwiftUI gesture recognizers compete.
+/// straight to the one GestureEngine via the controller, in every mode (D-16). No SwiftUI
+/// gesture recognizers compete. Inspection adds a native pinch recognizer: it cancels the
+/// touches it takes over, and a second finger already blocks the engine, so a pinch can never
+/// change torch intensity.
 struct TouchSurface: UIViewRepresentable {
     let controller: LightController
-    let onWindowAvailable: (UIWindow) -> Void
+    var onWindowAvailable: ((UIWindow) -> Void)?
+    var onPinch: ((Double, ToolController.PinchPhase) -> Void)?
 
     func makeUIView(context: Context) -> TouchSurfaceView {
         let view = TouchSurfaceView()
         view.onInput = { [weak controller] input in controller?.handleTouch(input) }
         view.onSizeChange = { [weak controller] in controller?.cancelGesture() }
         view.onWindowAvailable = onWindowAvailable
+        view.onPinch = onPinch
         return view
     }
 
-    func updateUIView(_ uiView: TouchSurfaceView, context: Context) {}
+    func updateUIView(_ uiView: TouchSurfaceView, context: Context) {
+        uiView.onPinch = onPinch
+    }
 }
 
 final class TouchSurfaceView: UIView {
     var onInput: ((TouchInput) -> Void)?
     var onSizeChange: (() -> Void)?
     var onWindowAvailable: ((UIWindow) -> Void)?
+    var onPinch: ((Double, ToolController.PinchPhase) -> Void)? {
+        didSet { pinch.isEnabled = onPinch != nil }
+    }
+    private lazy var pinch: UIPinchGestureRecognizer = {
+        let r = UIPinchGestureRecognizer(target: self, action: #selector(handlePinch(_:)))
+        r.isEnabled = false
+        return r
+    }()
     private weak var primary: UITouch?
     private var lastSize: CGSize = .zero
 
@@ -32,6 +47,16 @@ final class TouchSurfaceView: UIView {
         backgroundColor = .clear
         isOpaque = false
         accessibilityIdentifier = "lightSurface"
+        addGestureRecognizer(pinch)
+    }
+
+    @objc private func handlePinch(_ r: UIPinchGestureRecognizer) {
+        switch r.state {
+        case .began: onPinch?(Double(r.scale), .began)
+        case .changed: onPinch?(Double(r.scale), .changed)
+        case .ended, .cancelled, .failed: onPinch?(Double(r.scale), .ended)
+        default: break
+        }
     }
 
     @available(*, unavailable)

@@ -272,7 +272,7 @@ struct TorchTests {
         #expect(!h.tools.indicatorsVisible)
         h.play(Trace.tap(start: h.now))
         #expect(h.tools.indicatorsVisible)
-        h.wait(h.controller.settings.meterHoldSeconds + 0.4)
+        h.wait(ToolController.controlsHold + 0.4)
         #expect(!h.tools.indicatorsVisible)
         #expect(h.tools.torchOn)                                // a single tap never toggles
     }

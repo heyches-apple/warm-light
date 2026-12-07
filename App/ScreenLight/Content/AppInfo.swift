@@ -27,7 +27,9 @@ enum AppInfo {
 
     static let privacy = """
     Screen Light collects no data. There are no accounts, ads, analytics or tracking, and it \
-    needs no network connection. Your settings and favorites are stored only on this device.
+    needs no network connection. Your settings and favorites are stored only on this device. \
+    The camera, microphone and photo library are used only when you choose Inspect, record with \
+    sound, or save; text and code recognition run entirely on this device.
     """
 
     static let freeware = "Screen Light is free, with every feature available to everyone."
@@ -39,17 +41,27 @@ enum AppInfo {
         ("hand.tap", "Tap to show the meters. Double tap to turn the light off or back on."),
         ("hand.point.up.left", "Press and hold to open this menu."),
         ("lock", "When locked, press and hold a little longer to unlock."),
+        ("flashlight.on.fill", "Rear torch (menu): swipe up or down for brightness, double tap to turn it on or off."),
+        ("camera.viewfinder", "Inspect (menu): the camera with the torch. Swipe sideways or pinch to zoom, tap to focus, freeze a frame, read text or scan a code."),
         ("accessibility", "With VoiceOver, swipe up or down to adjust and use the actions rotor for colour, power, lock and menu.")
     ]
 
     static let disclaimer = """
     The deep red setting is visible red light, not infrared. Screen Light makes no medical or \
-    night-vision claims. iOS may limit brightness when the device is hot.
+    night-vision claims. iOS may limit screen and torch brightness when the device is hot. \
+    Recognised text and codes can contain mistakes: check important numbers before using them.
     """
 
     struct Release { let version: String; let notes: [String] }
 
+    /// Newest first.
     static let releases: [Release] = [
+        Release(version: "0.2.0", notes: [
+            "Runs on iOS 16 and later, including iPhone 8",
+            "Rear torch with adjustable brightness",
+            "Inspect: camera with torch, zoom, focus, freeze frame, photos and video",
+            "On-device text recognition and QR / barcode reading"
+        ]),
         Release(version: "0.1.0", notes: [
             "Gesture-first light with continuous red-to-white colour",
             "Transient meters, lock, favorites, sleep timer with fade",

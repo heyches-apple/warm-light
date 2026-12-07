@@ -8,6 +8,7 @@ final class AppModel {
     static let shared = AppModel()
 
     let controller: LightController
+    let services: ToolServices
     private let driver = UIKitDisplayDriver()
     private let scheduler = MainActorWakeScheduler()
     private var lifecycleStarted = false
@@ -23,8 +24,14 @@ final class AppModel {
     private init() {
         let isUITesting = ProcessInfo.processInfo.arguments.contains(AppModel.uiTestingArgument)
         let store: StateStore = isUITesting ? InMemoryStateStore() : FileStateStore(url: FileStateStore.defaultURL())
+        // Constructing these probes hardware only: no permission prompt, no session (A03).
+        let media = MediaStore()
+        let capture = CaptureService(media: media)
         controller = LightController(store: store, driver: driver, haptics: UIKitHaptics(),
-                                     clock: SystemClock(), scheduler: scheduler)
+                                     clock: SystemClock(), scheduler: scheduler,
+                                     camera: capture, media: media, recognizer: Recognizer(media: media))
+        services = ToolServices(capture: capture, media: media)
+        capture.onEvent = { [weak controller] event in controller?.tools.handle(event) }
         scheduler.onWake = { [weak controller] in controller?.tick() }
         IntentRouter.shared.attach { [weak self] command in self?.perform(command) }
     }
@@ -68,6 +75,8 @@ final class AppModel {
         }
         on(UIApplication.willTerminateNotification) { $0.appWillTerminate() }
         on(UIScreen.brightnessDidChangeNotification) { $0.systemBrightnessChanged() }
+        on(ProcessInfo.thermalStateDidChangeNotification) { $0.tools.handle(.thermalChanged(AppModel.thermalLevel())) }
+        controller.tools.handle(.thermalChanged(AppModel.thermalLevel()))
     }
 
     private func installSnapshotCover() {
@@ -91,10 +100,22 @@ final class AppModel {
         ScreenLightShortcuts.updateAppShortcutParameters()
     }
 
+    static func thermalLevel() -> ThermalLevel {
+        switch ProcessInfo.processInfo.thermalState {
+        case .nominal: return .nominal
+        case .fair: return .fair
+        case .serious: return .serious
+        case .critical: return .critical
+        @unknown default: return .serious
+        }
+    }
+
+    /// Every external entry point opens the screen light (deliberate action; leaves any tool).
     func perform(_ command: LaunchCommand) {
         switch command {
         case .lastLight:
             controller.closeMenu()
+            controller.returnToScreenLight()
             controller.setOn(true)
         case let .favorite(id):
             controller.closeMenu()

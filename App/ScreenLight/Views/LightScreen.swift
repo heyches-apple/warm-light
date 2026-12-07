@@ -1,15 +1,14 @@
 import ScreenLightCore
 import SwiftUI
 
-/// The whole app surface: the light, the native touch layer, transient meters, the lock hint
-/// and the hidden menu. No persistent controls (PRODUCT "Core interaction").
+/// The screen-light surface: the light, the native touch layer, transient meters and the lock
+/// hint. No persistent controls (PRODUCT "Core interaction"). The menu and global presentation
+/// rules live in RootView, shared by every mode.
 struct LightScreen: View {
     @ObservedObject var controller: LightController
     let onWindowAvailable: (UIWindow) -> Void
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let palette = controller.palette
         ZStack {
             Color(controller.renderColor)
                 .ignoresSafeArea()
@@ -30,22 +29,7 @@ struct LightScreen: View {
                     .allowsHitTesting(false)
                     .transition(.opacity)
             }
-
-            if controller.isMenuOpen {
-                MenuOverlay(controller: controller)
-                    .transition(.opacity)
-            }
         }
-        .environment(\.safePalette, palette)
-        .tint(Color(palette.text))               // caret, selection, focus: never system blue
-        // Opacity-only transitions: blending a darker layer over the light can never brighten it.
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: controller.metersVisible)
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: controller.isMenuOpen)
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: controller.lockHintVisible)
-        .statusBarHidden(true)
-        .persistentSystemOverlays(.hidden)
-        .defersSystemGestures(on: .all)
-        .preferredColorScheme(.dark)
     }
 }
 
@@ -74,6 +58,7 @@ struct LightAccessibility: ViewModifier {
             .accessibilityAction(named: controller.isOn ? "Turn off" : "Turn on") { controller.toggleOn() }
             .accessibilityAction(named: controller.isLocked ? "Unlock" : "Lock") { controller.toggleLock() }
             .accessibilityAction(named: "Open menu") { controller.openMenu() }
+            .modifier(ToolEntryActions(controller: controller))
             .accessibilityAction { controller.openMenu() }     // default activate = menu
     }
 }

@@ -24,6 +24,12 @@
 	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Screen Light uses the rear camera only when you choose Inspect, to show, photograph or record what the torch lights up. Images stay on this device unless you save or share them.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Screen Light uses the microphone only when you turn on “Record sound with video” in Inspect.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Screen Light adds the photos and videos you take in Inspect to your library. It never reads your library.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

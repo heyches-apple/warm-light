@@ -27,6 +27,24 @@ final class ScreenLightUITests: XCTestCase {
         XCTAssertFalse(app.sliders.firstMatch.exists)
     }
 
+    // A01, A04, A05, B09: launch is the light; tools only via the menu and only with hardware.
+    func testToolsAreMenuOnlyAndCapabilityGated() {
+        XCTAssertFalse(app.descendants(matching: .any)["torchSurface"].exists)
+        XCTAssertFalse(app.descendants(matching: .any)["inspectSurface"].exists)
+        XCTAssertFalse(app.buttons["inspect.shutter"].exists)
+        openMenu()
+        guard app.buttons["menu.torch"].exists else {
+            // Simulator / no rear torch: nothing to offer, nothing requested.
+            XCTAssertFalse(app.buttons["menu.torch"].exists)
+            return
+        }
+        app.buttons["menu.torch"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["torchSurface"].waitForExistence(timeout: 2))
+        openMenu()
+        app.buttons["menu.screenLight"].tap()
+        XCTAssertTrue(surface.waitForExistence(timeout: 2))
+    }
+
     func testLongPressOpensMenuAndScrimDismisses() {
         openMenu()
         app.buttons["menu.close"].tap()

@@ -82,6 +82,8 @@ public final class ToolController: ObservableObject {
     private var warnedThermal = false
 
     public static let noticeDuration = 3.0
+    /// Minimum time revealed tool controls stay visible after the finger lifts.
+    public static let controlsHold = 3.0
     public static let focusIndicatorDuration = 1.0
     public static let accessibilityTorchStep = 0.1
 
@@ -278,7 +280,8 @@ public final class ToolController: ObservableObject {
         case .longPress:
             pendingFocus = nil              // host opens the menu
         case .touchEnded, .cancelled:
-            indicatorHideAt = now + meterHold
+            // Revealed controls must stay long enough to be reached (meters alone use meterHold).
+            indicatorHideAt = now + max(meterHold, ToolController.controlsHold)
         }
         host?.toolDeadlinesChanged()
     }

@@ -8,8 +8,10 @@ struct ScreenLightApp: App {
 
     var body: some Scene {
         WindowGroup {
-            LightScreen(controller: AppModel.shared.controller,
-                        onWindowAvailable: { AppModel.shared.windowAvailable($0) })
+            RootView(controller: AppModel.shared.controller,
+                     tools: AppModel.shared.controller.tools,
+                     services: AppModel.shared.services,
+                     onWindowAvailable: { AppModel.shared.windowAvailable($0) })
         }
     }
 }

@@ -7,6 +7,7 @@ enum MenuPage: Hashable { case root, favorites, timer, settings, about }
 /// every page draws only with the SafePalette. No system sheets, alerts or navigation bars.
 struct MenuOverlay: View {
     @ObservedObject var controller: LightController
+    @ObservedObject var tools: ToolController
     @Environment(\.safePalette) private var palette
     @State private var page: MenuPage = .root
 
@@ -75,15 +76,32 @@ struct MenuOverlay: View {
                 .accessibilityLabel("Close menu")
                 .accessibilityIdentifier("menu.close")
             }
-            PanelRowButton(title: controller.isOn ? "Turn light off" : "Turn light on",
-                           systemImage: controller.isOn ? "moon" : "lightbulb", identifier: "menu.power") {
-                controller.toggleOn()
-                controller.closeMenu()
+            if tools.mode == .screenLight {
+                PanelRowButton(title: controller.isOn ? "Turn light off" : "Turn light on",
+                               systemImage: controller.isOn ? "moon" : "lightbulb", identifier: "menu.power") {
+                    controller.toggleOn()
+                    controller.closeMenu()
+                }
+                PanelRowButton(title: controller.isLocked ? "Unlock" : "Lock", systemImage: controller.isLocked ? "lock.open" : "lock",
+                               identifier: "menu.lock") {
+                    controller.closeMenu()
+                    controller.toggleLock()
+                }
+            } else {
+                PanelRowButton(title: "Screen light", systemImage: "lightbulb", identifier: "menu.screenLight") {
+                    controller.returnToScreenLight()
+                }
             }
-            PanelRowButton(title: controller.isLocked ? "Unlock" : "Lock", systemImage: controller.isLocked ? "lock.open" : "lock",
-                           identifier: "menu.lock") {
-                controller.closeMenu()
-                controller.toggleLock()
+            // Secondary tools: offered only where the hardware exists (capability detection).
+            if tools.torchSupported, tools.mode != .torch {
+                PanelRowButton(title: "Rear torch", systemImage: "flashlight.on.fill", identifier: "menu.torch") {
+                    controller.enterTorch()
+                }
+            }
+            if tools.inspectionSupported, tools.mode != .inspection {
+                PanelRowButton(title: "Inspect with camera", systemImage: "camera.viewfinder", identifier: "menu.inspect") {
+                    controller.enterInspection()
+                }
             }
             PanelRowButton(title: "Favorites", systemImage: "star", detail: "\(controller.favorites.count)",
                            identifier: "menu.favorites") { page = .favorites }
@@ -96,6 +114,14 @@ struct MenuOverlay: View {
     }
 
     private var statusLine: String {
+        switch tools.mode {
+        case .torch:
+            return tools.torchOn ? "Rear torch · \(Int((tools.prefs.torchIntensity * 100).rounded()))%" : "Rear torch · Off"
+        case .inspection:
+            return tools.recording.isActive ? "Inspecting · Recording" : "Inspecting"
+        case .screenLight:
+            break
+        }
         let name = Spectrum.describe(position: controller.level.colorPosition)
         return controller.isOn ? "\(name) · \(controller.level.intensityPercent)%" : "\(name) · Off"
     }
