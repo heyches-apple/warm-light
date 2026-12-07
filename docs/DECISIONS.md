@@ -71,11 +71,17 @@ external changes become the baseline and the app stops writing until the next us
 notifications within 0.75 s of our own write are echoes. Backgrounding also adds a UIKit black cover view committed with
 `CATransaction.flush()` before the snapshot, removed only after brightness is re-acquired.
 Cancelling a timer mid-fade ramps output back up over 2 s instead of jumping.
-**Open device risks (independent review 2026-12-06):** (a) iOS may ignore `screen.brightness`
-writes made from `didEnterBackground`, leaving the system at the light's dim level — if observed,
-restore at `willResignActive` for app-switcher/lock; (b) auto-brightness rises are adopted as
-external changes, so the light can stay brighter than chosen until the next gesture — if observed,
-respect only decreases or only changes made while inactive.
+**Device risks (independent review 2026-12-06):** (a) iOS may ignore `screen.brightness`
+writes made from `didEnterBackground`, leaving the system at the light's dim level — **still open**:
+only a device can show it; if observed, restore at `willResignActive` for app-switcher/lock (one
+change in `LightController.sceneWillResignActive`). (b) auto-brightness rises were adopted as
+external changes, leaving the light brighter than chosen — **resolved in code 2026-12-07**: an
+increase while *active* becomes the restore baseline but the light is re-asserted (≤ 1 write per
+2 s, deadline-driven, never a loop); decreases and changes while inactive are still respected.
+Tests: `autoBrightnessRiseWhileActiveIsCounteredAndBecomesBaseline`,
+`riseReassertionIsRateLimitedAndCompletedByDeadline`, `riseWhileInactiveIsNotCounteredUntilReturn`.
+Device check still required (auto-brightness may oscillate against the re-assertion; if so,
+lengthen `reassertInterval`).
 *Revisit:* after device observation of UIScreen notification behaviour and auto-brightness
 interaction (G16–G18).
 

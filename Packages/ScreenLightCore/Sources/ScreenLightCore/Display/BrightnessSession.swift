@@ -6,14 +6,20 @@ import Foundation
 /// - `update` writes only when the target changes (no continuous writes).
 /// - `relinquish` restores the baseline exactly once; the next `acquire` recaptures, so a
 ///   baseline changed outside the app while we were away is never overwritten with a stale one.
-/// - External changes while acquired (observed through the brightness notification) are
-///   respected: the new value becomes the restore baseline and the session stops writing until
-///   the user adjusts intensity again ("do not fight the system").
+/// - External changes while acquired (observed through the brightness notification) always
+///   become the restore baseline. A *decrease* is respected: the session stops writing until the
+///   user adjusts intensity again ("do not fight the system"). An *increase while active* —
+///   typically auto-brightness reacting to room light — would make the light brighter than the
+///   user chose, so the light's level is re-asserted, at most once per `reassertInterval`
+///   (DECISIONS D-08 risk b). Changes made while inactive (Control Center) are handled by
+///   `reconcileAfterInactive`.
 @MainActor
 public final class BrightnessSession {
     public static let epsilon = 0.01
     /// Notifications this soon after our own write are attributed to that write (hardware ramps).
     public static let ownWriteGrace = 0.75
+    /// Minimum spacing of re-assertions against external increases (bounded, never a write loop).
+    public static let reassertInterval = 2.0
 
     private let driver: DisplayDriver
     private let clock: MonotonicClock
@@ -21,6 +27,9 @@ public final class BrightnessSession {
     public private(set) var lastWritten: Double?
     public private(set) var yieldedToExternalChange = false
     private var lastWriteTime: Double = -.infinity
+    private var lastReassertTime: Double = -.infinity
+    /// When a rate-limited re-assertion is due (host calls `tick()`), or nil.
+    public private(set) var reassertDue: Double?
 
     public init(driver: DisplayDriver, clock: MonotonicClock) {
         self.driver = driver
@@ -34,6 +43,7 @@ public final class BrightnessSession {
         baseline = driver.brightness.unitClamped
         yieldedToExternalChange = false
         lastWritten = nil
+        reassertDue = nil
         write(target)
     }
 
@@ -59,18 +69,44 @@ public final class BrightnessSession {
         self.baseline = nil
         lastWritten = nil
         yieldedToExternalChange = false
+        reassertDue = nil
         return true
     }
 
-    /// Call when the system reports a brightness change.
-    public func externalChangeObserved() {
+    /// Call when the system reports a brightness change. `whileActive`: the scene is active, so
+    /// the change did not come from Control Center or another overlay the user is operating.
+    public func externalChangeObserved(whileActive: Bool = false) {
         guard baseline != nil else { return }
         let value = driver.brightness.unitClamped
         if clock.uptime - lastWriteTime < BrightnessSession.ownWriteGrace { return }
         guard let lastWritten, abs(value - lastWritten) > BrightnessSession.epsilon else { return }
         baseline = value
+        if whileActive && value > lastWritten {
+            let now = clock.uptime
+            if now - lastReassertTime >= BrightnessSession.reassertInterval {
+                reassert(now: now)
+            } else {
+                reassertDue = lastReassertTime + BrightnessSession.reassertInterval
+            }
+            return
+        }
         self.lastWritten = value
         yieldedToExternalChange = true
+    }
+
+    /// Host-driven deadline for a rate-limited re-assertion.
+    public func tick() {
+        guard let due = reassertDue, clock.uptime >= due - 1e-9 else { return }
+        reassertDue = nil
+        guard baseline != nil, let lastWritten, driver.brightness > lastWritten + BrightnessSession.epsilon else { return }
+        reassert(now: clock.uptime)
+    }
+
+    private func reassert(now: Double) {
+        guard let lastWritten else { return }
+        reassertDue = nil
+        lastReassertTime = now
+        write(lastWritten)
     }
 
     /// On returning to active without having relinquished: if brightness drifted while inactive
@@ -83,6 +119,7 @@ public final class BrightnessSession {
             baseline = value
         }
         yieldedToExternalChange = false
+        reassertDue = nil
         self.lastWritten = nil
         write(target)
     }

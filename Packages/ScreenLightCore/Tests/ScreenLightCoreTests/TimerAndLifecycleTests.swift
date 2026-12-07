@@ -129,19 +129,57 @@ struct TimerAndLifecycleTests {
         #expect(h.driver.writes.count == n)
     }
 
-    @Test func externalChangeWhileActiveIsRespectedNotFought() {
-        let h = Harness(systemBrightness: 0.7)
+    @Test func externalDecreaseWhileActiveIsRespectedNotFought() {
+        var state = PersistedState()
+        state.lastLevel = LightLevel(intensity: 0.8, colorPosition: 0.5)
+        let h = Harness(state: state, systemBrightness: 0.7)
         h.clock.advance(2)
-        h.driver.externalChange(to: 0.9)
+        h.driver.externalChange(to: 0.3)
         h.controller.systemBrightnessChanged()
         let n = h.driver.writes.count
-        h.wait(1)
+        h.wait(3)
         h.controller.startTimer(); h.controller.cancelTimer()      // non-user output refresh
-        #expect(h.driver.writes.count == n)               // no fighting
+        #expect(h.driver.writes.count == n)               // no fighting a dimmer screen
         h.play(Trace.drag(dx: 0, dy: -100, duration: 1, start: h.clock.uptime + 0.1))
         #expect(h.driver.writes.count > n)               // user adjustment resumes ownership
         h.controller.sceneWillResignActive(); h.controller.sceneDidEnterBackground()
-        #expect(h.driver.brightness == 0.9)               // external value became the baseline
+        #expect(h.driver.brightness == 0.3)               // external value became the baseline
+    }
+
+    // D-08 risk (b): auto-brightness must not leave the light brighter than chosen.
+    @Test func autoBrightnessRiseWhileActiveIsCounteredAndBecomesBaseline() {
+        let h = Harness(systemBrightness: 0.7)
+        let target = h.controller.output.hardwareBrightness
+        h.clock.advance(2)
+        h.driver.externalChange(to: 0.9)
+        h.controller.systemBrightnessChanged()
+        #expect(abs(h.driver.brightness - target) < 1e-9)     // light re-asserted
+        h.controller.sceneWillResignActive(); h.controller.sceneDidEnterBackground()
+        #expect(h.driver.brightness == 0.9)                  // leaving restores the system's new level
+    }
+
+    @Test func riseReassertionIsRateLimitedAndCompletedByDeadline() {
+        let h = Harness(systemBrightness: 0.5)
+        let target = h.controller.output.hardwareBrightness
+        h.clock.advance(2)
+        h.driver.externalChange(to: 0.8); h.controller.systemBrightnessChanged()
+        let n = h.driver.writes.count
+        h.clock.advance(1)                                       // outside echo grace, inside interval
+        h.driver.externalChange(to: 0.85); h.controller.systemBrightnessChanged()
+        #expect(h.driver.writes.count == n)                     // no second write yet
+        #expect(h.controller.nextDeadline != nil)
+        h.wait(1.5)                                             // deadline fires
+        #expect(h.driver.writes.count == n + 1)
+        #expect(abs(h.driver.brightness - target) < 1e-9)
+    }
+
+    @Test func riseWhileInactiveIsNotCounteredUntilReturn() {
+        let h = Harness(systemBrightness: 0.5)
+        h.clock.advance(2)
+        h.controller.sceneWillResignActive()                    // e.g. Control Center open
+        let n = h.driver.writes.count
+        h.driver.externalChange(to: 0.9); h.controller.systemBrightnessChanged()
+        #expect(h.driver.writes.count == n)                     // user is operating the slider
     }
 
     @Test func ownWriteEchoIsNotTreatedAsExternal() {

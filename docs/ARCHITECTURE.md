@@ -55,7 +55,8 @@ Dependencies point one way: app → core. The core imports only Foundation and C
 | willResignActive (Control Center, banners, app switcher) | Cancel gesture, save. Restore baseline **only if it is not brighter** than our light (never brighten a visible light). |
 | didEnterBackground | Render black (snapshot), restore baseline, release keep-awake, save. |
 | willTerminate | Restore baseline (if still held), release keep-awake, save. |
-| External brightness change while active | Respect it: becomes the restore baseline; stop writing until the user adjusts intensity. Notifications within 0.75 s of our own write are ignored as echoes. |
+| External brightness change while active | Always becomes the restore baseline. **Decrease:** respected; stop writing until the user adjusts intensity. **Increase** (auto-brightness): the light's level is re-asserted, at most once per 2 s, so the light never stays brighter than chosen (D-08 b). Notifications within 0.75 s of our own write are ignored as echoes. |
+| External change while inactive (Control Center) | Adopted as baseline and the session yields; on return to active the target is re-applied. |
 | Forced termination / crash | No callback: iOS decides what brightness remains. No guarantee is claimed. |
 
 Keep-awake (idle timer disabled) = keepAwake setting ∧ light on ∧ foreground.

@@ -491,7 +491,8 @@ public final class LightController: ObservableObject {
 
     /// Called for UIScreen.brightnessDidChangeNotification.
     public func systemBrightnessChanged() {
-        session.externalChangeObserved()
+        session.externalChangeObserved(whileActive: scenePhase == .active)
+        refreshWake()
     }
 
     public var brightnessSessionIsAcquired: Bool { session.isAcquired }
@@ -542,13 +543,14 @@ public final class LightController: ObservableObject {
             lockHintHideAt = nil
         }
         if let t = saveAt, now >= t { flushSave() }
+        session.tick()
         evaluateTimer()
         refreshWake()
     }
 
     /// Earliest uptime at which `tick()` has work to do.
     public var nextDeadline: Double? {
-        var candidates = [engine.nextDeadline, meterHideAt, lockHintHideAt, saveAt].compactMap { $0 }
+        var candidates = [engine.nextDeadline, meterHideAt, lockHintHideAt, saveAt, session.reassertDue].compactMap { $0 }
         if recovery != nil { candidates.append(clock.uptime + LightController.fadeTickInterval) }
         if let timer, scenePhase != .background {
             let nowC = clock.continuous, nowU = clock.uptime
