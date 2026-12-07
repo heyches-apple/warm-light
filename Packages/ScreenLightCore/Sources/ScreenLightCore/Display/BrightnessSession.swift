@@ -78,7 +78,16 @@ public final class BrightnessSession {
     public func externalChangeObserved(whileActive: Bool = false) {
         guard baseline != nil else { return }
         let value = driver.brightness.unitClamped
-        if clock.uptime - lastWriteTime < BrightnessSession.ownWriteGrace { return }
+        if clock.uptime - lastWriteTime < BrightnessSession.ownWriteGrace {
+            // Probably our own write's echo or ramp — but a rise above our level could also be
+            // auto-brightness. Re-check once the grace is over (tick re-reads the screen).
+            if whileActive, let lastWritten, value > lastWritten + BrightnessSession.epsilon {
+                let due = max(lastWriteTime + BrightnessSession.ownWriteGrace,
+                              lastReassertTime + BrightnessSession.reassertInterval)
+                reassertDue = min(reassertDue ?? due, due)
+            }
+            return
+        }
         guard let lastWritten, abs(value - lastWritten) > BrightnessSession.epsilon else { return }
         baseline = value
         if whileActive && value > lastWritten {
@@ -94,11 +103,20 @@ public final class BrightnessSession {
         yieldedToExternalChange = true
     }
 
+    /// The scene stopped being active (Control Center, banners): the user may be operating the
+    /// system slider, so a scheduled re-assertion must not fire.
+    public func cancelPendingReassert() {
+        reassertDue = nil
+    }
+
     /// Host-driven deadline for a rate-limited re-assertion.
     public func tick() {
         guard let due = reassertDue, clock.uptime >= due - 1e-9 else { return }
         reassertDue = nil
-        guard baseline != nil, let lastWritten, driver.brightness > lastWritten + BrightnessSession.epsilon else { return }
+        guard baseline != nil, let lastWritten else { return }
+        let value = driver.brightness.unitClamped
+        guard value > lastWritten + BrightnessSession.epsilon else { return }
+        baseline = value                     // the system's new level is what leaving restores
         reassert(now: clock.uptime)
     }
 

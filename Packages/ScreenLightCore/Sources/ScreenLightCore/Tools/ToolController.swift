@@ -143,6 +143,7 @@ public final class ToolController: ObservableObject {
 
     public func enterInspection() {
         guard inspectionSupported else { show("This device has no rear camera."); return }
+        guard mode != .inspection else { requestSession(); return }   // re-entry keeps camera state
         let from = mode
         mode = .inspection
         zoom = capabilities.minZoom
@@ -191,9 +192,13 @@ public final class ToolController: ObservableObject {
     }
 
     private func startSession() {
+        // A recording whose finish was never reported must not block the new session; a late
+        // finish event still saves the file by its id.
+        if recording.isActive { recording = .idle }
         sessionRequested = true
         sessionError = nil
         camera.startSession(quality: effectiveVideoQuality, audio: audioActive)
+        host?.toolStateChanged()
     }
 
     /// Stops recording (finalised by the driver), recognition, freeze and the session.
@@ -257,6 +262,9 @@ public final class ToolController: ObservableObject {
         let now = clock.uptime
         switch event {
         case .touchBegan:
+            // A new touch before a pending focus fires is either the second tap of a double tap
+            // (decided at touch-down, reported at release) or a new gesture: never focus (I07).
+            pendingFocus = nil
             indicatorsVisible = true
             indicatorHideAt = nil
         case let .adjust(dIntensity, dColor, _):
@@ -398,6 +406,7 @@ public final class ToolController: ObservableObject {
         frozen = .capturing(id)
         pendingFocus = nil
         camera.captureStill(id: id, purpose: .freeze)
+        host?.toolDeadlinesChanged()
     }
 
     /// Returns to live preview, discarding the frozen still unless the user saved it.
@@ -406,6 +415,7 @@ public final class ToolController: ObservableObject {
         frozen = nil
         cancelRecognition()
         if !media.contains(where: { $0.id == f.id }) { mediaDriver.discard(id: f.id) }
+        host?.toolDeadlinesChanged()
     }
 
     /// "Back to live": unfreezes and, if the session was paused (e.g. after backgrounding),
@@ -567,6 +577,7 @@ public final class ToolController: ObservableObject {
             sessionError = message
             sessionRunning = false
             sessionRequested = false
+            if case .starting = recording { recording = .idle }
         case let .stillCaptured(id, purpose):
             stillCaptured(id: id, purpose: purpose)
         case let .stillFailed(id, message):
@@ -669,6 +680,7 @@ public final class ToolController: ObservableObject {
     }
 
     func appWillTerminate() {
+        if let f = frozen, !media.contains(where: { $0.id == f.id }) { mediaDriver.discard(id: f.id) }
         if recording.isActive { camera.stopRecording() }
         if torchOn || effectiveTorchLevel != nil { camera.setTorch(level: nil); torchOn = false }
         if sessionRequested { camera.stopSession(); sessionRequested = false }

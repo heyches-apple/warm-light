@@ -475,6 +475,8 @@ public final class LightController: ObservableObject {
                 metersVisible = false
                 meterHideAt = nil
             }
+            // The sleep timer turns off whatever light is on, including the rear torch (D-16).
+            if tools.torchOn { tools.setTorchOn(false) }
             pushOutput(userInitiated: false)
             return
         }
@@ -545,6 +547,7 @@ public final class LightController: ObservableObject {
         scenePhase = .inactive
         process(engine.cancel())
         tools.sceneWillResignActive()
+        session.cancelPendingReassert()
         session.relinquish(allowBrightening: false)
         flushSave()
     }
@@ -593,7 +596,8 @@ public final class LightController: ObservableObject {
         switch tools.mode {
         case .screenLight: lit = isOn
         case .torch: lit = tools.torchOn
-        case .inspection: lit = true
+        // Paused camera (after background, denied, failed) may sleep; a frozen frame may not.
+        case .inspection: lit = tools.sessionRequested || tools.torchOn || tools.frozen != nil
         }
         let desired = settings.keepAwake && lit && displayActive && scenePhase != .background
         guard desired != idleTimerDisabled else { return }
@@ -696,7 +700,9 @@ extension LightController: ToolHost {
         refreshWake()
     }
 
+    /// Also re-derives keep-awake, which depends on session/freeze state (cheap, idempotent).
     public func toolDeadlinesChanged() {
+        updateIdleTimer()
         refreshWake()
     }
 }

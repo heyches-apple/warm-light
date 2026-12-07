@@ -705,3 +705,144 @@ struct RecognitionWorkflowTests {
         #expect(h.tools.recognition == .idle && h.camera.stills.isEmpty)
     }
 }
+
+/// Regressions found by the independent core review (2026-12-07).
+@MainActor
+@Suite("Tools: review regressions")
+struct ToolReviewRegressionTests {
+    // I07: second touch-down inside the window but release after the first tap's deadline.
+    @Test func lateSecondReleaseOfADoubleTapNeverFocuses() {
+        let h = Harness()
+        h.runningInspection()
+        h.play(Trace.doubleTap(start: h.now, gap: 0.25))
+        h.wait(1)
+        #expect(h.camera.focusPoints.isEmpty)
+        #expect(!h.tools.torchOn)                                  // and it did toggle
+    }
+
+    @Test func reenteringInspectionKeepsCameraState() {
+        let h = Harness()
+        h.runningInspection()
+        h.tools.setZoom(4)
+        h.tools.setExposureBias(1)
+        let starts = h.camera.sessionStarts.count
+        h.controller.enterInspection()
+        #expect(h.tools.zoom == 4 && h.tools.exposureBias == 1)
+        #expect(h.camera.sessionStarts.count == starts)
+    }
+
+    @Test func recordingStuckInStartingIsClearedBySessionFailure() {
+        let h = Harness()
+        h.runningInspection()
+        h.tools.startRecording()
+        h.tools.handle(.sessionFailed("camera stopped"))         // no finish event ever arrives
+        #expect(h.tools.recording == .idle)
+        h.tools.resumeSession()
+        h.tools.handle(.sessionRunning(true))
+        h.tools.startRecording()
+        #expect(h.camera.recordingStarts.count == 2)
+    }
+
+    @Test func unreportedFinishDoesNotBlockTheNextSession() {
+        let h = Harness()
+        h.runningInspection()
+        h.tools.startRecording()
+        let first = h.camera.recordingStarts.last!.0
+        h.tools.handle(.recordingStarted(first))
+        h.controller.sceneWillResignActive(); h.controller.sceneDidEnterBackground()
+        h.controller.sceneWillEnterForeground(); h.controller.sceneDidBecomeActive()
+        h.tools.resumeSession()
+        #expect(h.tools.recording == .idle)
+        h.tools.handle(.recordingFinished(first, .interrupted("the camera was interrupted")))  // late
+        #expect(h.media.saves.map(\.0) == [first])
+    }
+
+    @Test func terminationDiscardsTheTransientFrozenStill() {
+        let h = Harness()
+        h.runningInspection()
+        h.tools.freeze()
+        let id = h.camera.stills.last!.0
+        h.tools.handle(.stillCaptured(id, .freeze))
+        h.controller.appWillTerminate()
+        #expect(h.media.discards == [id])
+    }
+
+    @Test func pausedInspectionLetsTheScreenSleep() {
+        let h = Harness()
+        h.runningInspection(torch: false)
+        #expect(h.driver.idleTimerDisabled)
+        h.controller.sceneWillResignActive(); h.controller.sceneDidEnterBackground()
+        h.controller.sceneWillEnterForeground(); h.controller.sceneDidBecomeActive()
+        #expect(!h.tools.sessionRequested && !h.driver.idleTimerDisabled)
+        h.tools.resumeSession()
+        #expect(h.driver.idleTimerDisabled)
+    }
+
+    @Test func sleepTimerExpiryTurnsTheTorchOff() {
+        let h = Harness()
+        h.controller.updateSettings { $0.timerMinutes = 1; $0.timerFade = false }
+        h.controller.startTimer()
+        h.controller.enterTorch()
+        #expect(h.tools.torchOn)
+        h.wait(61)
+        #expect(!h.tools.torchOn && h.camera.lastTorch == .some(nil))
+        #expect(!h.driver.idleTimerDisabled)
+    }
+
+    // V01 / I07: ordinary gestures never stop an active recording.
+    @Test func gesturesNeverStopARecording() {
+        let h = Harness()
+        h.runningInspection()
+        h.tools.startRecording()
+        let id = h.camera.recordingStarts.last!.0
+        h.tools.handle(.recordingStarted(id))
+        h.play(Trace.doubleTap(start: h.now))
+        h.play(Trace.drag(dx: 120, dy: -120, duration: 0.5, start: h.now + 0.6))
+        h.tools.pinch(scale: 1, phase: .began); h.tools.pinch(scale: 2, phase: .changed); h.tools.pinch(scale: 2, phase: .ended)
+        h.play(Trace.hold(start: h.now + 0.5, duration: 0.9))      // long press → menu
+        #expect(h.controller.isMenuOpen)
+        #expect(h.tools.recording == .recording(id, startedAt: h.tools.recordingElapsed.map { h.clock.uptime - $0 } ?? 0))
+        #expect(h.camera.recordingStops == 0)
+    }
+}
+
+/// Brightness re-assertion edge cases from the review (D-08 b).
+@MainActor
+@Suite("Brightness: re-assertion edge cases")
+struct ReassertionEdgeCaseTests {
+    @Test func riseInsideEchoGraceIsRecheckedAfterTheGrace() {
+        let h = Harness(systemBrightness: 0.5)
+        let target = h.controller.output.hardwareBrightness
+        h.clock.advance(0.2)                                       // still inside the 0.75 s grace
+        h.driver.externalChange(to: 0.9); h.controller.systemBrightnessChanged()
+        #expect(h.driver.brightness == 0.9)                        // not fought immediately
+        h.wait(1)
+        #expect(abs(h.driver.brightness - target) < 1e-9)          // re-asserted after the grace
+        h.controller.sceneWillResignActive(); h.controller.sceneDidEnterBackground()
+        #expect(h.driver.brightness == 0.9)                        // baseline followed the system
+    }
+
+    @Test func rampEchoInsideGraceCausesNoExtraWrite() {
+        let h = Harness(systemBrightness: 0.5)
+        let n = h.driver.writes.count
+        let target = h.controller.output.hardwareBrightness
+        h.clock.advance(0.1)
+        h.driver.externalChange(to: 0.3); h.controller.systemBrightnessChanged()   // ramp readback
+        h.driver.externalChange(to: target)                        // ramp completes, no notification
+        h.wait(1)
+        #expect(h.driver.writes.count == n)
+    }
+
+    @Test func pendingReassertionIsCancelledWhenTheSceneGoesInactive() {
+        let h = Harness(systemBrightness: 0.5)
+        h.clock.advance(2)
+        h.driver.externalChange(to: 0.8); h.controller.systemBrightnessChanged()    // re-asserted now
+        h.clock.advance(1)
+        h.driver.externalChange(to: 0.85); h.controller.systemBrightnessChanged()   // scheduled
+        h.clock.advance(0.3)
+        h.controller.sceneWillResignActive()                                       // Control Center
+        let n = h.driver.writes.count
+        h.wait(3)
+        #expect(h.driver.writes.count == n)
+    }
+}
